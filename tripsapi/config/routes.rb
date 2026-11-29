@@ -12,6 +12,9 @@ Rails.application.routes.draw do
 
   resources :trips, only: [ :index, :create, :show, :update ] do
     resources :spots, only: [ :index, :create, :update, :destroy ] do
+      collection do
+        post :preview
+      end
       member do
         get :photo
       end
