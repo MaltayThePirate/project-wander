@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe: Map View</title>
+<style>
+:root{--ink:#222;--mid:#777;--line:#bbb;--soft:#eee;--bg:#f7f7f5;--note:#fff6d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:40px 0 4px}
+.sub{color:var(--mid);margin:0 0 14px;max-width:70ch}
+.frame{background:#fff;border:1.5px solid var(--ink);border-radius:8px;padding:18px;max-width:980px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.box{border:1.5px solid var(--line);border-radius:6px;padding:8px 10px;background:#fff}
+.dash{border:1.5px dashed var(--line)}
+.mute{color:var(--mid)}.sm{font-size:12px}.b{font-weight:600}
+.avatar{width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.avatar.o{background:#999}
+.btn{border:1.5px solid var(--ink);border-radius:6px;padding:7px 14px;background:var(--ink);color:#fff;font-weight:600}
+.chip{border:1.5px solid var(--ink);border-radius:20px;padding:3px 11px;font-size:12px}
+.tag{border:1.5px dashed var(--mid);border-radius:4px;padding:1px 6px;font-size:11px;display:inline-block}
+.tag.add{border-style:solid;border-color:var(--line);color:var(--mid)}
+.tags{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:6px;overflow:hidden}
+.seg span{padding:5px 11px;font-size:12px}.seg .on{background:var(--ink);color:#fff}
+.n{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#c33;color:#fff;font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:4px;flex:none}
+.notes{max-width:980px;margin:10px 0 0;padding:0;list-style:none}
+.notes li{display:flex;gap:6px;margin:5px 0}
+.warn{background:var(--note);border:1.5px solid #d9c36b;border-radius:6px;padding:7px 10px;font-size:12.5px}
+.err{border-color:#c33;color:#a22}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+
+/* date strip */
+.dates{display:flex;gap:6px;flex-wrap:wrap;position:relative}
+.date{border:1.5px solid var(--line);border-radius:6px;padding:5px 12px;min-width:74px;background:#fff}
+.date .c{font-size:11px;color:var(--mid)}
+.date.on{background:var(--ink);color:#fff;border-color:var(--ink)}.date.on .c{color:#ccc}
+.date.hov{border-color:var(--ink);border-width:2px}
+
+/* app frame: map fills to the bottom edge */
+.app{display:flex;flex-direction:column;height:720px;max-width:980px;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff}
+.app.s{height:600px}
+.app .top{padding:14px 18px 10px;flex:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mid);align-items:center;padding:8px 18px;border-top:1.5px solid var(--line);flex:none;background:#fff}
+.legend i{display:inline-block;vertical-align:middle;margin-right:5px}
+.li{width:12px;height:12px;border-radius:50%}
+.li.on{background:var(--ink)}.li.un{background:#fff;border:2px solid var(--ink)}.li.ot{background:#bbb;border:2px solid #888}
+.li.st{border-radius:3px;background:var(--ink)}.li.sti{border-radius:3px;background:#fff;border:1.5px dashed var(--mid)}
+.map{position:relative;flex:1;min-height:0;border-top:1.5px solid var(--line);background:#f1f1ef;background-image:radial-gradient(#cfcfcb 1px,transparent 1px);background-size:14px 14px;overflow:hidden}
+.pin{position:absolute;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%)}
+.pin.on{background:var(--ink);border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ink)}
+.pin.un{background:#fff;border:2px solid var(--ink)}
+.pin.ot{background:#bbb;border:2px solid #888}
+.pin.sel{width:24px;height:24px;box-shadow:0 0 0 5px rgba(0,0,0,.2)}
+.pin.new{width:24px;height:24px;box-shadow:0 0 0 5px rgba(204,51,51,.35)}
+.stay{position:absolute;width:26px;height:26px;border-radius:6px;transform:translate(-50%,-50%);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.stay.act{background:var(--ink);color:#fff;border:1.5px solid var(--ink);box-shadow:0 0 0 4px rgba(0,0,0,.15)}
+.stay.ina{background:#fff;color:var(--mid);border:1.5px dashed var(--mid)}
+.lbl{position:absolute;font-size:10.5px;color:var(--mid);transform:translate(14px,-50%);white-space:nowrap}
+.ov{position:absolute;background:#fff;border:1.5px solid var(--ink);border-radius:8px;padding:9px 11px;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+
+/* bottom spot panel */
+.sheet{background:#fff;border:1.5px solid var(--ink);border-radius:10px 10px 0 0;padding:14px 18px;display:flex;gap:22px;flex-wrap:wrap;box-shadow:0 -3px 12px rgba(0,0,0,.14)}
+.sheet.abs{position:absolute;left:0;right:0;bottom:0;border-left:none;border-right:none;border-bottom:none;border-radius:12px 12px 0 0}
+.sheet .l{flex:1 1 300px;min-width:0}
+.sheet .r{flex:1 1 300px;min-width:0}
+.x{font-size:16px;color:var(--mid);line-height:1}
+.mem{display:flex;align-items:center;gap:8px;border-radius:6px;padding:5px 8px;margin-bottom:5px;font-size:12.5px}
+.mem.has{border:2px solid var(--ink);background:#f0f0ee;font-weight:600}
+.mem.oth{border:1.5px solid var(--line);color:var(--mid)}
+.mem.none{border:1.5px dashed var(--line);color:var(--mid)}
+.mem .w{margin-left:auto;font-size:11.5px;white-space:nowrap}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--ink);border-radius:6px;padding:7px 10px;font-weight:600;font-size:12.5px;margin-top:8px}
+.tog .sw{width:34px;height:18px;border-radius:10px;background:#ccc;position:relative;flex:none}
+.tog .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tog.on .sw{background:var(--ink)}.tog.on .sw::after{left:18px}
+.radio{display:flex;align-items:center;gap:7px;border:1.5px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12.5px;margin-bottom:5px}
+.radio.on{border-color:var(--ink);font-weight:600}
+.radio .r{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--ink);flex:none}
+.radio.on .r{background:radial-gradient(var(--ink) 4px,#fff 5px)}
+.cols{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.cols>div{flex:1 1 300px}
+@media(max-width:640px){body{padding:12px}.frame{padding:12px}}
+
+.sheet.compact{flex-wrap:nowrap;gap:18px;padding:10px 16px;max-height:33%;align-items:flex-start;border-radius:12px 12px 0 0}
+.sheet.compact.st{border-radius:10px;max-height:none}
+.sheet.compact .l{flex:1 1 auto}
+.sheet.compact .r{flex:0 0 240px}
+.clamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic;font-size:12px}
+.avc{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;position:relative;flex:none}
+.avc.sel{background:var(--ink);color:#fff;border:2px solid var(--ink);box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+.avc.oth{background:#ddd;color:#555;border:2px solid #aaa}
+.tip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:11px;font-weight:500;padding:3px 8px;border-radius:4px;white-space:nowrap;z-index:5}
+.avs{display:flex;gap:9px;align-items:center}
+
+.addc{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;position:relative;flex:none;line-height:1}
+.addc.off{border:2px solid var(--ink);color:var(--ink);background:#fff}
+.addc.on{background:var(--ink);color:#fff;border:2px solid var(--ink)}
+.addc .tip{left:auto;right:0;transform:none}
+</style>
+</head>
+<body>
+
+<h1>Map View</h1>
+<p class="sub">Low-fidelity wireframes. Grayscale on purpose: layout and behavior only. Red numbers match the notes under each frame. The map is the page: it runs edge to edge down to the bottom of the screen, the legend sits above it, and Spot details open in a panel anchored to the bottom of the map. Decisions applied: the map is scoped to a day, one add-to-my-plan circle (no Shared option), quick-peek on the date selector, transit time cut from MVP. The map area is a stand-in for the Google Maps JS SDK with real geocoded pins.</p>
+
+<!-- FRAME A -->
+<h2>A. Default state</h2>
+<p class="sub">Nothing selected. Jun 13 is the selected day, which has one Accommodation. The Spot list is gone; every Spot is a pin.</p>
+<div class="app">
+  <div class="top">
+    <div class="row sp" style="margin-bottom:10px">
+      <div class="row" style="gap:12px">
+        <div>
+          <div class="sm mute">Tokyo Trip · Jun 10–14</div>
+          <div class="b" style="font-size:20px">Map</div>
+        </div>
+      </div>
+      <div class="row"><span class="avatar">N</span><span class="avatar o">A</span><span class="avatar o">J</span></div>
+    </div>
+
+    <div class="row" style="margin-bottom:10px;align-items:flex-start">
+      <span class="n">1</span>
+      <div class="dates">
+        <div class="date"><div>Jun 10</div><div class="c">1 Spot</div></div>
+        <div class="date"><div>Jun 11</div><div class="c">0 Spots</div></div>
+        <div class="date"><div>Jun 12</div><div class="c">2 Spots</div></div>
+        <div class="date on"><div>Jun 13</div><div class="c">2 Spots</div></div>
+        <div class="date"><div>Jun 14</div><div class="c">0 Spots</div></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="n">2</span>
+      <span class="tags"><span class="chip">Places to Eat</span><span class="chip">Landmarks</span><span class="chip">Nightlife</span><span class="chip">Nature</span><span class="chip">Shopping</span></span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="n">3</span>
+      <div class="box dash mute" style="flex:1;min-width:220px">Paste a Google or Apple Maps link to add a Spot</div>
+      <div class="btn">Add</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="n">4</span>
+    <span><i class="li on"></i>On my plan for this day</span>
+    <span><i class="li ot"></i>On my plan for another day</span>
+    <span><i class="li un"></i>Not on my plan</span>
+    <span><i class="li st"></i>Active Accommodation</span>
+  </div>
+
+  <div class="map">
+    <span class="n" style="position:absolute;left:10px;top:10px;z-index:3">5</span>
+    <span class="pin ot" style="left:80%;top:20%"></span>
+    <span class="pin ot" style="left:76%;top:28%"></span>
+    <span class="pin ot" style="left:24%;top:28%"></span>
+    <span class="pin ot" style="left:52%;top:68%"></span>
+    <span class="pin on" style="left:19%;top:38%"></span>
+    <span class="pin on" style="left:13%;top:82%"></span>
+    <span class="pin un" style="left:47%;top:80%"></span>
+    <span class="pin un" style="left:57%;top:62%"></span>
+    <span class="pin un" style="left:68%;top:44%"></span>
+    <span class="stay act" style="left:50%;top:56%">H</span>
+    <span class="lbl" style="left:50%;top:56%">Shibuya Loft</span>
+  </div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>Exactly one day is always selected. Clicking the selected day does nothing, so there is never a state with no day selected. Clicking another day switches to it. The selected day sets which day's Accommodation shows, how pins are styled, and which Day Plan the add toggle writes to. Chips show the Spot count from my own Day Plan. Quick-peek opens from these chips (frame E).</span></li>
+  <li><span class="n">2</span><span>Category chips are the only filter. They narrow which pins show and never change the legend or the selected day.</span></li>
+  <li><span class="n">3</span><span>Quick-add bar stays above the map, same paste-one-link pattern as the List view. Flow in frame D.</span></li>
+  <li><span class="n">4</span><span>Legend now sits above the map, so the map itself is unobstructed. Pin fill shows planning status, which is what drives the "what belongs on the same day" judgment. Category is shown in the Spot panel and on hover, not by pin color. Proximity is judged by eye, with no clustering or suggested grouping (FR-5).</span></li>
+  <li><span class="n">5</span><span>The map fills all remaining height and width, edge to edge, down to the bottom of the screen. Everything above it is a fixed-height strip. Hovering a pin shows only name and address (frame B).</span></li>
+</ul>
+
+<!-- FRAME B -->
+<h2>B. Selected Spot: bottom panel</h2>
+<p class="sub">Clicking a pin opens a panel anchored to the bottom of the map. The map stays visible above it, the selected pin is enlarged, and clicking the map background or the × closes the panel. Jun 13 selected.</p>
+<div class="app">
+  <div class="top">
+    <div class="row sp" style="margin-bottom:10px">
+      <div><div class="sm mute">Tokyo Trip · Jun 10–14</div><div class="b" style="font-size:20px">Map</div></div>
+      <div class="row"><span class="avatar">N</span><span class="avatar o">A</span><span class="avatar o">J</span></div>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <div class="dates">
+        <div class="date"><div>Jun 10</div><div class="c">1 Spot</div></div>
+        <div class="date"><div>Jun 11</div><div class="c">0 Spots</div></div>
+        <div class="date"><div>Jun 12</div><div class="c">2 Spots</div></div>
+        <div class="date on"><div>Jun 13</div><div class="c">2 Spots</div></div>
+        <div class="date"><div>Jun 14</div><div class="c">0 Spots</div></div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="tags"><span class="chip">Places to Eat</span><span class="chip">Landmarks</span><span class="chip">Nightlife</span><span class="chip">Nature</span><span class="chip">Shopping</span></span>
+      <div class="box dash mute" style="flex:1;min-width:200px">Paste a Google or Apple Maps link</div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="li on"></i>On my plan for this day</span>
+    <span><i class="li ot"></i>On my plan for another day</span>
+    <span><i class="li un"></i>Not on my plan</span>
+    <span><i class="li st"></i>Active Accommodation</span>
+  </div>
+  <div class="map">
+    <span class="pin ot" style="left:80%;top:12%"></span>
+    <span class="pin ot" style="left:76%;top:20%"></span>
+    <span class="pin ot" style="left:24%;top:16%"></span>
+    <span class="pin ot" style="left:52%;top:46%"></span>
+    <span class="pin on sel" style="left:19%;top:26%"></span>
+    <span class="pin on" style="left:13%;top:60%"></span>
+    <span class="pin un" style="left:47%;top:58%"></span>
+    <span class="pin un" style="left:57%;top:40%"></span>
+    <span class="stay act" style="left:50%;top:34%">H</span>
+    <span class="lbl" style="left:50%;top:34%">Shibuya Loft</span>
+
+    <div class="sheet abs compact">
+      <div class="l" style="min-width:0">
+        <div class="row" style="gap:8px;margin-bottom:3px"><span class="b" style="font-size:15px"><span class="n">1</span>Golden Gai</span><span class="tags"><span class="n">2</span><span class="tag">Nightlife</span><span class="tag">Places to Eat</span><span class="tag add">+</span></span></div>
+        <div class="sm mute" style="margin-bottom:3px">1-1 Kabukicho, Shinjuku</div>
+        <div class="clamp"><span class="n">3</span>“Tiny bars, mostly cash only. Bring small yen notes.”</div>
+        <div class="row" style="gap:8px;margin-top:8px"><span class="n">4</span>
+          <div class="avs">
+            <span class="avc sel">N</span>
+            <span class="avc sel">J<span class="tip" style="left:0;transform:none">Jo · Jun 13</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="gap:10px;flex:none;align-items:flex-start"><span class="x">⋯</span><span class="x">×</span><span class="n">5</span><span class="addc on">✓<span class="tip">On my plan for Jun 13</span></span></div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>The panel is compact: never taller than a third of the map, so the map and the selected (enlarged) pin stay in view above it. Name and Categories share one line. Clicking the map background or × closes it. A pin click always opens this panel; hovering a pin only shows a small name-and-address preview (below).</span></li>
+  <li><span class="n">2</span><span>Categories sit inline with the name, as on List view cards. The "+" opens the multi-select picker. (The PRD term is "Categories", so the UI uses that.)</span></li>
+  <li><span class="n">3</span><span>Address is one line. The note is one line that truncates with an ellipsis; clicking it edits inline and shows the full text (any Member can edit, FR-2a). With no note it reads "Add a note". Only the owner sees Delete, under "⋯".</span></li>
+  <li><span class="n">4</span><span>Directly under the note: one circle per Member who has the Spot planned (profile photo, or an initial like "N"), mine first. Dark and ringed means they have it on the selected day; gray means only on another day. Hovering a circle (tap on mobile) shows the Member and day(s), e.g. "Jo · Jun 13". Members who don't have it aren't shown.</span></li>
+  <li><span class="n">5</span><span>Top right: a single text-free circle replaces the toggle. An outlined "+" means it is not on my plan for the selected day; clicking adds it to my own Day Plan (hover shows "Add to my plan for Jun 13"). A filled check means it is on my plan; hovering shows which day it's on ("On my plan for Jun 13"), and clicking removes it. It only ever writes to my own Day Plan, and a newly added Spot goes to the end of my list.</span></li>
+</ul>
+
+<p class="sub" style="margin-top:22px">Other states of the same panel (panel only, anchored the same way):</p>
+<div class="cols">
+  <div>
+    <div class="sm mute" style="margin-bottom:6px">Planned by others on a different day, not on my plan for Jun 13</div>
+    <div class="sheet compact st">
+      <div class="l" style="min-width:0">
+        <div class="row" style="gap:8px;margin-bottom:3px"><span class="b" style="font-size:15px">Menya Musashi</span><span class="tags"><span class="tag">Places to Eat</span><span class="tag add">+</span></span></div>
+        <div class="sm mute" style="margin-bottom:3px">1-24-4 Kabukicho, Shinjuku</div>
+        <div class="clamp">“Get there before 6pm or the line wraps the block.”</div>
+        <div class="avs" style="margin-top:22px;margin-bottom:0"><span class="avc oth">N</span><span class="avc oth">A<span class="tip" style="left:0;transform:none">Ari · Jun 12</span></span><span class="avc oth">J</span></div>
+      </div>
+      <span class="addc off" style="margin-top:0">+</span>
+    </div>
+  </div>
+  <div>
+    <div class="sm mute" style="margin-bottom:6px">Nobody has it planned</div>
+    <div class="sheet compact st">
+      <div class="l" style="min-width:0">
+        <div class="row" style="gap:8px;margin-bottom:3px"><span class="b" style="font-size:15px">Yoyogi Park</span><span class="tags"><span class="tag">Nature</span><span class="tag add">+</span></span></div>
+        <div class="sm mute" style="margin-bottom:3px">2-1 Yoyogikamizonocho, Shibuya</div>
+        <div class="sm mute">Add a note</div>
+        <div class="sm mute" style="margin-top:8px">Not on anyone's plan yet</div>
+      </div>
+      <span class="addc off">+</span>
+    </div>
+  </div>
+  <div style="flex:0 1 240px">
+    <div class="sm mute" style="margin-bottom:6px">Hover preview (no actions)</div>
+    <div class="box" style="background:var(--ink);color:#fff;border-color:var(--ink)">
+      <div class="b sm">Ichiran Shibuya</div>
+      <div class="sm" style="color:#ccc">1-22-7 Jinnan, Shibuya</div>
+    </div>
+  </div>
+</div>
+
+<!-- FRAME C -->
+<h2>C. Overlapping Accommodations</h2>
+<p class="sub">Jun 12 is covered by two stays. The Member picks which is active for that date. Where only one stay covers a date, it is active automatically and no picker appears.</p>
+<div class="app s">
+  <div class="top">
+    <div class="row sp" style="margin-bottom:10px">
+      <div><div class="sm mute">Tokyo Trip · Jun 10–14</div><div class="b" style="font-size:20px">Map</div></div>
+    </div>
+    <div class="dates">
+      <div class="date"><div>Jun 10</div><div class="c">1 Spot</div></div>
+      <div class="date"><div>Jun 11</div><div class="c">0 Spots</div></div>
+      <div class="date on"><div>Jun 12</div><div class="c">2 Spots</div></div>
+      <div class="date"><div>Jun 13</div><div class="c">2 Spots</div></div>
+      <div class="date"><div>Jun 14</div><div class="c">0 Spots</div></div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="li on"></i>On my plan for this day</span>
+    <span><i class="li ot"></i>On my plan for another day</span>
+    <span><i class="li un"></i>Not on my plan</span>
+    <span><i class="li st"></i>Active Accommodation</span>
+    <span><i class="li sti"></i>Other Accommodation on this date</span>
+  </div>
+  <div class="map">
+    <span class="pin on" style="left:24%;top:30%"></span>
+    <span class="pin on" style="left:52%;top:68%"></span>
+    <span class="pin un" style="left:47%;top:80%"></span>
+    <span class="pin un" style="left:57%;top:62%"></span>
+    <span class="pin ot" style="left:19%;top:42%"></span>
+    <span class="pin ot" style="left:13%;top:85%"></span>
+    <span class="stay act" style="left:23%;top:18%">H</span>
+    <span class="lbl" style="left:23%;top:18%">Shinjuku Stay</span>
+    <span class="stay ina" style="left:50%;top:56%">H</span>
+    <span class="lbl" style="left:50%;top:56%">Shibuya Loft</span>
+    <div class="ov" style="right:12px;top:12px;width:220px">
+      <div class="sm mute b" style="margin-bottom:5px"><span class="n">1</span>Stay for Jun 12</div>
+      <div class="sm" style="color:#8a6a00;margin-bottom:6px">2 stays overlap. Choose the active one:</div>
+      <div class="radio on"><span class="r"></span>Shinjuku Stay</div>
+      <div class="radio"><span class="r"></span>Shibuya Loft</div>
+    </div>
+  </div>
+</div>
+<div class="cols" style="max-width:980px;margin-top:12px">
+  <div><div class="box"><div class="sm mute b" style="margin-bottom:4px"><span class="n">2</span>Date with a single stay</div><div class="sm">Shibuya Loft · active (label only, no controls)</div></div></div>
+  <div><div class="box"><div class="sm mute b" style="margin-bottom:4px"><span class="n">3</span>Date with no stay</div><div class="sm mute">No Accommodation set for Jun 10. Add one in Stays.</div></div></div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>The picker is an overlay in the map's top-right, so it doesn't take page height from the map. It appears only on overlap dates. Clicking an inactive stay's pin also makes it active. The choice is per date (FR-4). The picker and the bottom Spot panel never overlap in practice: opening a Spot collapses the picker to a one-line label.</span></li>
+  <li><span class="n">2</span><span>Single stay: a plain label overlay, no controls.</span></li>
+  <li><span class="n">3</span><span>No stay for the selected date: pins still show and a small hint points to the Stays tab.</span></li>
+</ul>
+
+<!-- FRAME D -->
+<h2>D. Quick add</h2>
+<p class="sub">Same flow as List view: one link at a time, a preview if it resolves, an error if not, and no loading state in between. The two outcomes are alternatives, not a sequence. Nothing is created on failure (FR-1).</p>
+<div class="app s">
+  <div class="top">
+    <div class="row sp" style="margin-bottom:10px">
+      <div><div class="sm mute">Tokyo Trip · Jun 10–14</div><div class="b" style="font-size:20px">Map</div></div>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <div class="dates">
+        <div class="date"><div>Jun 12</div><div class="c">2 Spots</div></div>
+        <div class="date on"><div>Jun 13</div><div class="c">2 Spots</div></div>
+        <div class="date"><div>Jun 14</div><div class="c">0 Spots</div></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="box dash" style="flex:1;min-width:220px">https://maps.apple.com/?q=Tsukiji+Outer+Market</div>
+      <div class="btn">Add</div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="li on"></i>On my plan for this day</span>
+    <span><i class="li ot"></i>On my plan for another day</span>
+    <span><i class="li un"></i>Not on my plan</span>
+    <span><i class="li st"></i>Active Accommodation</span>
+  </div>
+  <div class="map">
+    <span class="pin ot" style="left:80%;top:15%"></span>
+    <span class="pin on" style="left:19%;top:30%"></span>
+    <span class="pin un" style="left:47%;top:50%"></span>
+    <span class="pin new" style="left:68%;top:32%"></span>
+    <span class="stay act" style="left:50%;top:28%">H</span>
+    <div class="sheet abs compact">
+      <div class="l" style="min-width:0">
+        <div class="row" style="gap:8px;margin-bottom:3px"><span class="b" style="font-size:15px"><span class="n">1</span>Tsukiji Outer Market</span><span class="tags"><span class="tag add" style="border-style:dashed">Add category</span></span></div>
+        <div class="sm mute" style="margin-bottom:3px">4 Chome Tsukiji, Chuo City</div>
+        <div class="sm mute">Add a note</div>
+        <div class="sm mute" style="margin-top:8px">Not on anyone's plan yet · Undo</div>
+      </div>
+      <div class="row" style="gap:10px;flex:none;align-items:flex-start"><span class="x">×</span><span class="addc off">+</span></div>
+    </div>
+  </div>
+</div>
+<div style="max-width:980px;margin-top:12px">
+  <div class="sm mute" style="margin-bottom:6px"><span class="n">2</span>Alternative outcome: link fails</div>
+  <div class="box err">Couldn’t read example.com/best-ramen. Paste a Google or Apple Maps link for the place.<div class="sm" style="margin-top:4px">Edit link · Remove</div></div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>On success the Spot is created, the map pans to the new pin, and the same bottom panel opens for it, so there's one detail pattern for existing and new Spots. It is not added to my plan automatically; the "+" circle at the panel's top right does that. Undo deletes the Spot, as on List view.</span></li>
+  <li><span class="n">2</span><span>On failure the error appears directly under the paste bar, says what to do next, and nothing is created. There is no manual-entry or place-search fallback (FR-1).</span></li>
+</ul>
+
+<!-- FRAME E -->
+<h2>E. Quick-peek on the date selector</h2>
+<p class="sub">Hover (desktop) or tap the small peek handle on a date chip (mobile) to see what is in my Day Plan for that day, without changing the selected day or the map. Transit time is out of MVP, so this lists places only.</p>
+<div class="frame">
+  <div class="cols">
+    <div style="flex:1 1 420px">
+      <div class="sm mute" style="margin-bottom:6px"><span class="n">1</span>Peek on a day with Spots</div>
+      <div style="position:relative;height:190px">
+        <div class="dates">
+          <div class="date"><div>Jun 10</div><div class="c">1 Spot</div></div>
+          <div class="date"><div>Jun 11</div><div class="c">0 Spots</div></div>
+          <div class="date hov"><div>Jun 12</div><div class="c">2 Spots</div></div>
+          <div class="date on"><div>Jun 13</div><div class="c">2 Spots</div></div>
+          <div class="date"><div>Jun 14</div><div class="c">0 Spots</div></div>
+        </div>
+        <div class="ov" style="left:160px;top:56px;width:270px;z-index:2">
+          <div class="sm mute b" style="margin-bottom:6px">Jun 12 · my plan · 2 Spots</div>
+          <div class="row sp" style="margin-bottom:5px"><span class="b sm">Meiji Jingu Forest</span><span class="tags"><span class="tag">Nature</span><span class="tag">Landmarks</span></span></div>
+          <div class="row sp" style="margin-bottom:8px"><span class="b sm">Menya Musashi</span><span class="tags"><span class="tag">Places to Eat</span></span></div>
+          <div class="sm mute" style="border-top:1.5px solid var(--line);padding-top:6px">Open Day Plan →</div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1 1 300px">
+      <div class="sm mute" style="margin-bottom:6px"><span class="n">2</span>Peek on an empty day</div>
+      <div class="box" style="max-width:270px">
+        <div class="sm mute b" style="margin-bottom:6px">Jun 11 · my plan · 0 Spots</div>
+        <div class="sm mute">Nothing planned for Jun 11 yet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>The list is my own Day Plan only, in my own order (Rank), with Categories inline and no numbers or times. Other Members' plans are not shown here; that's Shared View on Day Plan. Peeking never changes the selected day. The link opens Day Plan for that date, where order is edited. The peek floats over the map, so it takes no map space.</span></li>
+  <li><span class="n">2</span><span>Empty days still open the peek, so "what's on Jun 11?" is always one hover away. Touch devices get the same content from the peek handle, since hover isn't available.</span></li>
+</ul>
+
+<h2>Still open</h2>
+<ul class="notes">
+  <li><span class="n">1</span><span><b>Active Accommodation: per Member or Trip-wide?</b> The PRD says "a Member" designates it but not whether others see that choice. Assumed here: a personal view setting. Needs a decision before the data model is final.</span></li>
+  <li><span class="n">2</span><span><b>Who-has-it circles.</b> Assumed a dark ringed circle means the Member has the Spot on the selected day, gray means another day only, and the tooltip gives the date(s). Members without the Spot are not shown. Profile photos vs. initials depends on whether OAuth avatars are stored.</span></li>
+  <li><span class="n">3</span><span><b>Transit time is cut.</b> The quick-peek story's second sub-bullet is dropped for MVP. The PRD and tech design should note it as out of scope or backlog.</span></li>
+  <li><span class="n">4</span><span><b>Mobile.</b> The bottom panel likely becomes a draggable bottom sheet and the top strip collapses to a date row plus a filters button. Not drawn here.</span></li>
+  <li><span class="n">5</span><span><b>Shared date with Day Plan.</b> Assumed the day chosen here carries over to the Day Plan page and back. Not confirmed.</span></li>
+  <li><span class="n">6</span><span><b>Shortlinks.</b> Follow the redirect or reject and ask for the full link: still open from List view and the Spot Creation plan.</span></li>
+</ul>
+
+</body>
+</html>

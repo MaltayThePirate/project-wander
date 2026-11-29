@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe: List view (Brainstorm phase)</title>
+<style>
+:root{--ink:#222;--mid:#777;--line:#bbb;--soft:#eee;--bg:#f7f7f5;--you:#222;--note:#fff6d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:40px 0 4px}
+.sub{color:var(--mid);margin:0 0 14px;max-width:70ch}
+.frame{background:#fff;border:1.5px solid var(--ink);border-radius:8px;padding:18px;max-width:980px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.box{border:1.5px solid var(--line);border-radius:6px;padding:8px 10px;background:#fff}
+.dash{border:1.5px dashed var(--line)}
+.mute{color:var(--mid)}.sm{font-size:12px}.b{font-weight:600}
+.avatar{width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.avatar.o{background:#999}
+.btn{border:1.5px solid var(--ink);border-radius:6px;padding:7px 14px;background:var(--ink);color:#fff;font-weight:600}
+.btn.ghost{background:#fff;color:var(--ink)}
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:14px 0}
+.tab{padding:8px 16px;border-bottom:3px solid transparent;color:var(--mid)}
+.tab.on{border-color:var(--ink);color:var(--ink);font-weight:600}
+.steps{display:flex;gap:6px}.step{padding:3px 10px;border:1.5px dashed var(--line);border-radius:20px;font-size:12px;color:var(--mid)}
+.step.on{border:1.5px solid var(--ink);color:var(--ink);font-weight:600}
+.chip{border:1.5px solid var(--ink);border-radius:20px;padding:3px 11px;font-size:12px}
+.chip.on{background:var(--ink);color:#fff}
+.tag{border:1.5px dashed var(--mid);border-radius:4px;padding:1px 6px;font-size:11px;display:inline-block;margin-right:4px}
+.tag.add{border-style:solid;border-color:var(--line);color:var(--mid)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:6px;overflow:hidden}
+.seg span{padding:5px 11px;font-size:12px}.seg .on{background:var(--ink);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:7px}
+.status{font-size:11px;border-radius:20px;padding:1px 8px;border:1.5px solid var(--line);color:var(--mid)}
+.status.on{border-color:var(--ink);color:var(--ink)}
+.n{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#c33;color:#fff;font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:4px;flex:none}
+.notes{max-width:980px;margin:10px 0 0;padding:0;list-style:none}
+.notes li{display:flex;gap:6px;margin:5px 0}
+.warn{background:var(--note);border:1.5px solid #d9c36b;border-radius:6px;padding:7px 10px;font-size:12.5px}
+.err{border-color:#c33;color:#a22}
+.you{border:2.5px solid var(--you);background:#fafafa}
+.badge{background:var(--ink);color:#fff;font-size:11px;font-weight:600;border-radius:4px;padding:1px 7px}
+.bar{height:22px;border-radius:4px;background:#999;color:#fff;font-size:11px;padding:2px 8px;white-space:nowrap}
+.tl{display:grid;grid-template-columns:90px repeat(5,1fr);gap:4px 0;align-items:center;font-size:11px}
+.tl div.h{border-left:1px solid var(--line);padding-left:4px;color:var(--mid)}
+.pop{width:210px}
+.pop div{padding:3px 0}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.tags{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.tags .tag{margin-right:0}
+.pair{display:flex}.slot{flex:1;min-width:0;padding:0 12px}.slot:first-child{padding-left:0}.slot:last-child{padding-right:0}.slot+.slot{border-left:1.5px solid var(--line)}
+.field{min-width:140px;flex:1}.field label{display:block;font-size:11px;color:var(--mid)}
+@media(max-width:640px){body{padding:12px}.frame{padding:12px}}
+</style>
+</head>
+<body>
+
+<h1>List view (Brainstorm phase)</h1>
+<p class="sub">Low-fidelity wireframes. Grayscale on purpose: layout and behavior only. Red numbers match the notes under each frame. Decisions applied: one page with three tabs, Accommodations entered by pasting a maps link plus dates, all Members can see all flights.</p>
+
+<!-- FRAME A -->
+<h2>A. Spots tab (default)</h2>
+<p class="sub">North star: capture ideas fast, then sort them. Adding is always one paste away, and sorting (Categories) never blocks adding.</p>
+<div class="frame">
+  <div class="row sp">
+    <div>
+      <div class="sm mute">Tokyo Trip · Jun 10–14</div>
+      <div class="b" style="font-size:20px">Plan</div>
+    </div>
+    <div class="row">
+      <span class="avatar">N</span><span class="avatar o">A</span><span class="avatar o">J</span>
+    </div>
+  </div>
+
+  <div class="tabs"><div class="tab on">Spots <span class="mute">8</span></div><div class="tab">Flights <span class="mute">3</span></div><div class="tab">Stays <span class="mute">2</span></div></div>
+
+  <div class="row" style="margin-bottom:12px">
+    <span class="n">1</span>
+    <div class="box dash mute" style="flex:1;min-width:220px">Paste a Google or Apple Maps link</div>
+    <div class="btn">Add</div>
+  </div>
+
+  <div class="grid">
+    <div class="box card">
+      <div class="head"><span class="b">Menya Musashi</span><span class="tags"><span class="tag">Places to eat</span><span class="tag add">+</span><span class="n">2</span></span></div>
+      <div class="sm mute">1-24-4 Kabukicho, Shinjuku</div>
+      <div class="sm" style="font-style:italic">“Get there before 6pm or the line wraps the block.”</div>
+      <div class="row sp"><span class="avatar">N</span><span class="status on">On my plan · Jun 12</span></div>
+    </div>
+    <div class="box card">
+      <div class="head"><span class="b">Golden Gai</span><span class="tags"><span class="tag">Nightlife</span><span class="tag">Places to eat</span><span class="tag add">+</span></span></div>
+      <div class="sm mute">1-1 Kabukicho, Shinjuku</div>
+      <div class="sm mute">Add a note</div>
+      <div class="row sp"><span class="avatar o">J</span><span class="status">Not on my plan</span></div>
+    </div>
+    <div class="box card">
+      <div class="head"><span class="b">Meiji Jingu Forest and Inner Garden Walk</span><span class="tags"><span class="tag">Nature</span><span class="tag">Landmarks</span><span class="tag add">+</span><span class="n">3</span></span></div>
+      <div class="sm mute">1-1 Yoyogikamizonocho, Shibuya</div>
+      <div class="sm mute">Add a note</div>
+      <div class="row sp"><span class="avatar">N</span><span class="status on">On my plan · Jun 12</span></div>
+    </div>
+    <div class="box card">
+      <div class="head"><span class="b">Ichiran Shibuya</span><span class="tags"><span class="tag add" style="border-style:dashed">Add category</span></span></div>
+      <div class="sm mute">1-22-7 Jinnan, Shibuya</div>
+      <div class="sm mute">Add a note</div>
+      <div class="row sp"><span class="avatar o">J</span><span class="status">Not on my plan</span></div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>Quick-add bar is always visible at the top of the tab, not hidden behind an Add menu. One link at a time. See frame B.</span></li>
+  <li><span class="n">2</span><span>Category labels sit inline with the Spot name. The “+” opens the picker (frame B). Spot notes edit inline by clicking the note line; any Member can edit (FR-2a). Only the owner sees Delete in the card menu.</span></li>
+  <li><span class="n">3</span><span>If the name is too long to share a line, the labels wrap to their own line below the name and above the address.</span></li>
+</ul>
+
+<!-- FRAME B -->
+<h2>B. Spots tab: add and categorize states</h2>
+<p class="sub">One link at a time. The two result rows below are alternative outcomes, not a sequence. Nothing is created on failure (FR-1).</p>
+<div class="frame">
+  <div class="row" style="margin-bottom:10px">
+    <span class="n">1</span>
+    <div class="box dash" style="flex:1;min-width:220px">https://maps.app.goo.gl/abc123</div>
+    <div class="btn">Add</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px">
+    <div class="box row sp"><span><b>Senso-ji Temple</b> <span class="mute sm">2-3-1 Asakusa, Taito City</span></span><span class="row"><span class="tag add">Add category</span><span class="sm mute">Undo</span></span></div>
+    <div class="box row sp err"><span><span class="n">2</span>Couldn’t read example.com/best-ramen. Paste a Google or Apple Maps link for the place.</span><span class="sm">Edit link · Remove</span></div>
+  </div>
+  <div class="row" style="align-items:flex-start;gap:20px">
+    <div>
+      <div class="sm mute" style="margin-bottom:4px">Category picker (opened from “+” on a card)</div>
+      <div class="box pop">
+        <div>☑ Places to eat</div><div>☐ Landmarks</div><div>☑ Nightlife</div><div>☐ Nature</div><div>☐ Shopping</div>
+        <div style="border-top:1.5px solid var(--line);margin-top:4px;padding-top:6px" class="mute">+ New category</div>
+      </div>
+    </div>
+    <div class="sm mute" style="max-width:36ch"><span class="n">3</span>Custom categories are visible to the whole Trip, so the new-category field warns “Everyone on this Trip will see this.”</div>
+  </div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>Short links (goo.gl style) need the server to follow a redirect before they can be read. Open question still: follow redirects, or reject and ask for the full link?</span></li>
+  <li><span class="n">2</span><span>Errors say what to do next. No manual-entry fallback, per the PRD.</span></li>
+  <li><span class="n">3</span><span>The picker is multi-select (a Spot can have several Categories).</span></li>
+</ul>
+
+<!-- FRAME C -->
+<h2>C. Flights tab</h2>
+<p class="sub">Informational only (no booking). Everyone’s flights are visible; only the owner can edit. Your flights are pinned to the top.</p>
+<div class="frame">
+  <div class="tabs" style="margin-top:0"><div class="tab">Spots <span class="mute">8</span></div><div class="tab on">Flights <span class="mute">3</span></div><div class="tab">Stays <span class="mute">2</span></div></div>
+
+  <div class="row" style="margin-bottom:8px"><span class="n">1</span><span class="b">Your flights</span><span class="badge">You</span></div>
+  <div class="box you" style="margin-bottom:10px">
+    <div class="pair">
+      <div class="slot">
+        <div class="row sp"><span class="b">Arrival</span><span class="sm mute">Edit · + Add departure flight</span></div>
+        <div>SEA → HND · UA 837</div>
+        <div class="sm mute">Jun 9, 3:40 pm</div>
+        <div class="warn" style="margin-top:6px">Arrives Jun 9, before your Trip Window (Jun 10–14). You can still save.</div>
+      </div>
+    </div>
+  </div>
+  <div class="box" style="margin-bottom:18px">
+    <div class="sm mute" style="margin-bottom:6px"><span class="n">2</span>Flight form (opens in place of the card)</div>
+    <div class="row">
+      <div class="field"><label>Airline and flight number</label><div class="box">UA 837</div></div>
+      <div class="field"><label>From → To</label><div class="box">SEA → HND</div></div>
+      <div class="field"><label>Date</label><div class="box">Jun 9</div></div>
+      <div class="field"><label>Time</label><div class="box">3:40 pm</div></div>
+      <div class="btn">Save</div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-bottom:8px"><span class="n">3</span><span class="b">Other Members</span></div>
+  <div class="box" style="margin-bottom:8px">
+    <div class="row" style="margin-bottom:6px"><span class="avatar o">A</span><span class="b">Ari</span></div>
+    <div class="pair">
+      <div class="slot"><div class="sm mute">Arrival</div><div>HND · Jun 10, 11:15 am</div></div>
+      <div class="slot"><div class="sm mute">Departure</div><div>HND · Jun 14, 6:05 pm</div></div>
+    </div>
+  </div>
+  <div class="box">
+    <div class="row" style="margin-bottom:6px"><span class="avatar o">J</span><span class="b">Jo</span></div>
+    <div class="pair"><div class="slot"><div class="sm mute">Arrival</div><div>NRT · Jun 11, 4:50 pm</div></div></div>
+  </div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>Your row is always first, with a heavier outline, a “You” badge, and the only edit controls on the page. Arrival is on the left and departure on the right. When only one exists it takes the full width; in your row a small “+ Add departure flight” action stays available.</span></li>
+  <li><span class="n">2</span><span>One arrival and one departure per Member in MVP, so the form is a fixed pair of slots. Date outside the Trip Window shows a warning but never blocks saving (FR-3a).</span></li>
+  <li><span class="n">3</span><span>Other Members get one read-only row each, with their avatar and name, using the same left/right split. Jo has only an arrival, so it fills the row. This same data later feeds the Executing-mode “when is everyone landing” view.</span></li>
+</ul>
+
+<!-- FRAME D -->
+<h2>D. Stays tab</h2>
+<p class="sub">Same paste flow as Spots, plus check-in and check-out dates within the Trip Window.</p>
+<div class="frame">
+  <div class="tabs" style="margin-top:0"><div class="tab">Spots <span class="mute">8</span></div><div class="tab">Flights <span class="mute">3</span></div><div class="tab on">Stays <span class="mute">2</span></div></div>
+
+  <div class="row" style="margin-bottom:14px;align-items:flex-end">
+    <span class="n">1</span>
+    <div class="field" style="flex:3"><label>Maps link</label><div class="box dash mute">Paste a Google or Apple Maps link</div></div>
+    <div class="field"><label>Check in</label><div class="box">Jun 10</div></div>
+    <div class="field"><label>Check out</label><div class="box">Jun 12</div></div>
+    <div class="btn">Add stay</div>
+  </div>
+
+  <div class="box" style="margin-bottom:12px">
+    <div class="tl">
+      <div></div><div class="h">Jun 10</div><div class="h">Jun 11</div><div class="h">Jun 12</div><div class="h">Jun 13</div><div class="h">Jun 14</div>
+      <div class="b">Shinjuku Stay</div><div style="grid-column:2 / span 3"><div class="bar">Jun 10–12</div></div><div></div><div></div>
+      <div class="b">Shibuya Loft</div><div></div><div style="grid-column:3 / span 4"><div class="bar" style="background:#555">Jun 11–14</div></div>
+    </div>
+    <div class="warn" style="margin-top:10px"><span class="n">2</span>These stays overlap on Jun 11–12. You can keep both. Choose which one is active for each overlapping day on the map.</div>
+  </div>
+
+  <div class="grid">
+    <div class="box card"><div class="row sp"><span class="b">Shinjuku Stay</span><span class="sm mute">Edit</span></div><div class="sm mute">Shinjuku</div><div class="sm">Jun 10 → Jun 12</div><span class="avatar">N</span></div>
+    <div class="box card"><div class="row sp"><span class="b">Shibuya Loft</span><span class="sm mute">Edit</span></div><div class="sm mute">Shibuya</div><div class="sm">Jun 11 → Jun 14</div><span class="avatar o">A</span></div>
+  </div>
+  <div class="sm mute" style="margin-top:10px"><span class="n">3</span>Optional hint under the date fields: “Arrivals: you Jun 9 · Ari Jun 10 · Jo Jun 11” (pulled from the Flights everyone can now see).</div>
+</div>
+<ul class="notes">
+  <li><span class="n">1</span><span>No place search, per the PRD. Dates must fall inside the Trip Window.</span></li>
+  <li><span class="n">2</span><span>The timeline strip makes gaps and overlaps obvious at a glance. Overlap warns but does not block (FR-4). Picking the active stay happens in Map View, not here.</span></li>
+  <li><span class="n">3</span><span>Suggested, not required: this is the one place where shared flight visibility directly helps booking decisions.</span></li>
+</ul>
+
+</body>
+</html>
