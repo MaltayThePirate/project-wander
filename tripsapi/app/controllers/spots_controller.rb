@@ -8,6 +8,36 @@ class SpotsController < ApplicationController
     render json: { error: "Trip not found" }, status: :not_found
   end
 
+  def preview
+    Trip.find(params[:trip_id])
+    url = params[:source_url].presence || params.dig(:spot, :source_url)
+
+    provider = Spot.detect_provider(url)
+    if provider == :unknown
+      return render json: { error: "Unable to find the spot. The link must be a Google Maps link" },
+                    status: :unprocessable_entity
+    end
+
+    result = case provider
+    when :google then Geocoding::GoogleMaps.geocode(url)
+    when :apple then Geocoding::AppleMaps.geocode(url)
+    end
+
+    render json: {
+      name: result.name,
+      address: result.address,
+      latitude: result.latitude,
+      longitude: result.longitude,
+      photo_reference: result.photo_reference,
+      source_url: url
+    }, status: :ok
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "Trip not found" }, status: :not_found
+  rescue Geocoding::Error => e
+    render json: { error: "Unable to find the spot. The link must be a Google Maps link" },
+           status: :unprocessable_entity
+  end
+
   def create
     trip = Trip.find(params[:trip_id])
     url = spot_params[:source_url]

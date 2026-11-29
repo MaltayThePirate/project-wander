@@ -1,8 +1,11 @@
+"use client";
+
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { MapPin, Home, Info, X, Plus, Check } from "lucide-react";
-import { apiGet, apiPut } from "@/lib/api";
+import { Home, X, Plus, Check, MoreHorizontal, Trash2 } from "lucide-react";
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/lib/api";
 import Dropdown from "@/components/ui/Dropdown";
+import SpotPhoto from "@/components/trip/SpotPhoto";
 
 const STAMP_TILT = -1.5;
 
@@ -20,7 +23,7 @@ export function StampBadge({ label, categoryColors }) {
         color,
         border: `1.5px dashed ${color}`,
         borderRadius: "4px",
-        padding: "3px 7px",
+        padding: "2px 6px",
         transform: `rotate(${STAMP_TILT}deg)`,
         background: `${color}0d`,
         whiteSpace: "nowrap",
@@ -31,175 +34,63 @@ export function StampBadge({ label, categoryColors }) {
   );
 }
 
-export function AddToPlanDropdown({ spotId, tripId, memberId, rawDates, compact, dayPlansData }) {
-  const queryClient = useQueryClient();
-  const [isOpen, setIsOpen] = useState(false);
-
-  const formatMMDD = (isoStr) => {
-    if (!isoStr) return "";
-    const parts = isoStr.split("-");
-    if (parts.length === 3) {
-      return `${parts[1]}/${parts[2]}`;
-    }
-    return isoStr;
-  };
-
-  const assignedMap = useMemo(() => {
-    const results = {};
-    rawDates.forEach((d) => {
-      const plan = (dayPlansData || []).find((dp) => dp.date === d);
-      const hasSpot = (plan?.spots || []).some((s) => s.id === spotId);
-      results[d] = hasSpot;
-    });
-    return results;
-  }, [dayPlansData, rawDates, spotId]);
-
-  const assignedDates = Object.entries(assignedMap)
-    .filter(([_, isAssigned]) => isAssigned)
-    .map(([dateStr]) => dateStr);
-
-  const mutation = useMutation({
-    mutationFn: async ({ date, assign }) => {
-      const current = (dayPlansData || []).find((dp) => dp.date === date) || { spots: [] };
-      let spots = current?.spots || [];
-      if (assign) {
-        if (!spots.some((s) => s.id === spotId)) {
-          spots = [...spots, { id: spotId, rank: spots.length }];
-        }
-      } else {
-        spots = spots.filter((s) => s.id !== spotId);
-      }
-      return apiPut(`/trips/${tripId}/day-plans/${memberId}/${date}`, {
-        spots: spots.map((s, idx) => ({ spot_id: s.id, rank: idx })),
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "day-plans", memberId] });
-      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "day-plan"] });
-    },
-  });
-
-  const handleToggleDate = (dateStr) => {
-    const isCurrentlyAssigned = assignedMap[dateStr];
-    mutation.mutate({ date: dateStr, assign: !isCurrentlyAssigned });
-  };
-
-  const isAssignedAnywhere = assignedDates.length > 0;
-  const primaryAssignedDate = assignedDates[0];
-
-  const trigger = (
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        setIsOpen((v) => !v);
-      }}
-      aria-label="Add to day plan"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "4px",
-        width: isAssignedAnywhere ? "auto" : (compact ? "26px" : "30px"),
-        height: compact ? "26px" : "30px",
-        padding: isAssignedAnywhere ? (compact ? "0 8px" : "0 10px") : 0,
-        border: "1px solid " + (isAssignedAnywhere ? "#2B6E6E" : "#E4DDCE"),
-        background: isAssignedAnywhere ? "#2B6E6E" : "#FFFFFF",
-        color: isAssignedAnywhere ? "#FAF7F1" : "#1F2E35",
-        borderRadius: isAssignedAnywhere ? "6px" : "50%",
-        cursor: "pointer",
-        fontFamily: "var(--font-inter), sans-serif",
-        fontSize: compact ? "11px" : "12px",
-        fontWeight: 600,
-        whiteSpace: "nowrap",
-        flexShrink: 0,
-      }}
-    >
-      {isAssignedAnywhere ? (
-        <span>{formatMMDD(primaryAssignedDate)}{assignedDates.length > 1 ? ` (+${assignedDates.length - 1})` : ""}</span>
-      ) : (
-        <Plus size={compact ? 14 : 16} strokeWidth={2.5} />
-      )}
-    </button>
-  );
-
-  return (
-    <Dropdown
-      isOpen={isOpen}
-      onClose={() => setIsOpen(false)}
-      trigger={trigger}
-      align="right"
-      width="160px"
-    >
-      <div onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontFamily: "var(--font-ibm-plex-mono), monospace", fontSize: "10.5px", textTransform: "uppercase", color: "#8A8270", marginBottom: "8px", letterSpacing: "0.05em", padding: "0 2px" }}>
-          Add to Day Plan
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-          {rawDates.map((dateStr) => {
-            const checked = !!assignedMap[dateStr];
-            return (
-              <div
-                key={dateStr}
-                onClick={() => handleToggleDate(dateStr)}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "6px 8px",
-                  borderRadius: "6px",
-                  background: checked ? "rgba(43, 110, 110, 0.08)" : "transparent",
-                  cursor: "pointer",
-                  fontFamily: "var(--font-inter), sans-serif",
-                  fontSize: "12.5px",
-                  color: checked ? "#2B6E6E" : "#1F2E35",
-                  fontWeight: checked ? 600 : 400,
-                }}
-              >
-                <span>{formatMMDD(dateStr)}</span>
-                {checked && <Check size={14} strokeWidth={2.5} />}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </Dropdown>
-  );
-}
-
-export default function MapView({ trip, spots = [] }) {
+export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   const tripId = trip?.id;
   const members = trip?.members || [];
   const memberId = members[0]?.id || 1;
+  const queryClient = useQueryClient();
+
   const mapRef = useRef(null);
   const [map, setMap] = useState(null);
   const markersRef = useRef([]);
+  const overlayRef = useRef(null);
 
   const [activeCategories, setActiveCategories] = useState([]);
-  
+  const [hoveredSpotId, setHoveredSpotId] = useState(null);
+  const [hoveredPinPos, setHoveredPinPos] = useState(null);
+  const [selectedSpotId, setSelectedSpotId] = useState(null);
+  const [newlyAddedSpotId, setNewlyAddedSpotId] = useState(null);
+  const [activeAccommodationId, setActiveAccommodationId] = useState(null);
+
+  // Quick-peek state on date chips
+  const [peekDate, setPeekDate] = useState(null);
+
+  // Quick-add bar state
+  const [quickAddUrl, setQuickAddUrl] = useState("");
+  const [quickAddError, setQuickAddError] = useState(null);
+  const quickAddInputRef = useRef(null);
+
+  // Spot preview pop-up state
+  const [previewSpot, setPreviewSpot] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewCategoryIds, setPreviewCategoryIds] = useState([]);
+  const [previewError, setPreviewError] = useState(null);
+
+  // Bottom panel inline editing states
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [showCatPicker, setShowCatPicker] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+
   const categoriesQuery = useQuery({
     queryKey: ["trip", tripId, "categories"],
     queryFn: () => apiGet(`/trips/${tripId}/categories`),
     enabled: !!tripId,
   });
-
   const tripCategories = categoriesQuery.data || [];
-  
+
   const categoryColors = useMemo(() => {
-    const map = {};
+    const mapObj = {};
     tripCategories.forEach((cat) => {
-      map[cat.name] = cat.color || "#2B6E6E";
+      mapObj[cat.name] = cat.color || "#2B6E6E";
     });
-    return map;
+    return mapObj;
   }, [tripCategories]);
 
-  const allCategories = useMemo(() => {
-    return tripCategories.map((cat) => cat.name);
-  }, [tripCategories]);
+  const allCategories = useMemo(() => tripCategories.map((cat) => cat.name), [tripCategories]);
 
   const tripDatesInfo = useMemo(() => {
-    if (!trip?.start_date || !trip?.end_date) {
-      return null;
-    }
+    if (!trip?.start_date || !trip?.end_date) return null;
     const rawDates = [];
     const formattedDates = [];
     const curr = new Date(trip.start_date);
@@ -216,14 +107,30 @@ export default function MapView({ trip, spots = [] }) {
 
   if (!tripDatesInfo) {
     return (
-      <div style={{ padding: "40px 24px", color: "var(--color-rust)", fontFamily: "var(--font-inter), sans-serif", fontSize: "14px", textAlign: "center" }}>
+      <div
+        style={{
+          padding: "40px 24px",
+          color: "var(--color-rust)",
+          fontFamily: "var(--font-inter), sans-serif",
+          fontSize: "14px",
+          textAlign: "center",
+        }}
+      >
         Unexpected error: Trip start and end dates are required.
       </div>
     );
   }
 
   const { rawDates, formattedDates } = tripDatesInfo;
-  const [selectedDate, setSelectedDate] = useState(formattedDates[0] || "Jun 10");
+  const [selectedDateIdx, setSelectedDateIdx] = useState(0);
+  const selectedRawDate = rawDates[selectedDateIdx] || rawDates[0];
+  const selectedFormattedDate = formattedDates[selectedDateIdx] || formattedDates[0];
+
+  useEffect(() => {
+    if (selectedDateIdx >= rawDates.length) {
+      setSelectedDateIdx(0);
+    }
+  }, [rawDates.length, selectedDateIdx]);
 
   const accommodationsQuery = useQuery({
     queryKey: ["trip", tripId, "accommodations"],
@@ -232,6 +139,7 @@ export default function MapView({ trip, spots = [] }) {
   });
   const accommodations = accommodationsQuery.data || trip?.accommodations || [];
 
+  // Fetch day plans for current member
   const dayPlansQuery = useQuery({
     queryKey: ["trip", tripId, "day-plans", memberId],
     queryFn: () => apiGet(`/trips/${tripId}/day-plans/${memberId}`),
@@ -239,16 +147,188 @@ export default function MapView({ trip, spots = [] }) {
   });
   const dayPlansData = dayPlansQuery.data || [];
 
-  useEffect(() => {
-    if (formattedDates.length > 0 && !formattedDates.includes(selectedDate)) {
-      setSelectedDate(formattedDates[0]);
-    }
-  }, [formattedDates, selectedDate]);
+  // Map date -> my day plan spots
+  const myPlanByDate = useMemo(() => {
+    const mapObj = {};
+    rawDates.forEach((d) => {
+      const plan = (dayPlansData || []).find((dp) => dp.date === d);
+      mapObj[d] = (plan?.spots || []).slice().sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    });
+    return mapObj;
+  }, [dayPlansData, rawDates]);
 
-  const [hoveredSpotId, setHoveredSpotId] = useState(null);
-  const [selectedSpotId, setSelectedSpotId] = useState(null);
-  const [selectedAccommodationId, setSelectedAccommodationId] = useState(null);
-  const [activeAccommodationId, setActiveAccommodationId] = useState(null);
+  const formattedSpots = useMemo(() => {
+    return spots.map((s) => {
+      const categories = s.categories && s.categories.length > 0 ? s.categories.map((c) => c.name) : [];
+      return {
+        ...s,
+        categories,
+      };
+    });
+  }, [spots]);
+
+  const formattedAccommodations = useMemo(() => {
+    return accommodations.map((a) => {
+      const dRange = [];
+      if (a.start_date && a.end_date) {
+        const curr = new Date(a.start_date);
+        const end = new Date(a.end_date);
+        while (curr <= end) {
+          dRange.push(curr.toISOString().split("T")[0]);
+          curr.setDate(curr.getDate() + 1);
+        }
+      }
+      return {
+        ...a,
+        dateRange: dRange.length > 0 ? dRange : rawDates,
+      };
+    });
+  }, [accommodations, rawDates]);
+
+  const toggleCategory = (cat) => {
+    setActiveCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const visibleSpots = useMemo(() => {
+    return formattedSpots.filter(
+      (s) => activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c))
+    );
+  }, [formattedSpots, activeCategories]);
+
+  const relevantAccommodations = useMemo(
+    () => formattedAccommodations.filter((a) => a.dateRange.includes(selectedRawDate)),
+    [formattedAccommodations, selectedRawDate]
+  );
+  const hasOverlap = relevantAccommodations.length > 1;
+  const effectiveActiveId = hasOverlap
+    ? activeAccommodationId && relevantAccommodations.some((a) => a.id === activeAccommodationId)
+      ? activeAccommodationId
+      : relevantAccommodations[0]?.id
+    : relevantAccommodations[0]?.id ?? null;
+
+  const selectedSpot = selectedSpotId ? formattedSpots.find((s) => s.id === selectedSpotId) : null;
+  const hoveredSpot = hoveredSpotId ? formattedSpots.find((s) => s.id === hoveredSpotId) : null;
+
+  // Reset inline edit states when selected spot changes
+  useEffect(() => {
+    setEditingNote(false);
+    setNoteDraft(selectedSpot?.note || "");
+    setShowCatPicker(false);
+    setShowMoreMenu(false);
+  }, [selectedSpotId, selectedSpot?.note]);
+
+  // Helper: planning status for a spot on the selected day
+  const getSpotPlanStatus = (spotId) => {
+    const onSelectedDay = (myPlanByDate[selectedRawDate] || []).some((s) => s.id === spotId);
+    if (onSelectedDay) return "on-day";
+    const otherDates = rawDates.filter(
+      (d) => d !== selectedRawDate && (myPlanByDate[d] || []).some((s) => s.id === spotId)
+    );
+    if (otherDates.length > 0) return "other-day";
+    return "unplanned";
+  };
+
+  // Mutations
+  const toggleDayPlanMutation = useMutation({
+    mutationFn: async ({ spotId, date, assign }) => {
+      const current = (dayPlansData || []).find((dp) => dp.date === date) || { spots: [] };
+      let planSpots = current?.spots || [];
+      if (assign) {
+        if (!planSpots.some((s) => s.id === spotId)) {
+          planSpots = [...planSpots, { id: spotId, rank: planSpots.length }];
+        }
+      } else {
+        planSpots = planSpots.filter((s) => s.id !== spotId);
+      }
+      return apiPut(`/trips/${tripId}/day-plans/${memberId}/${date}`, {
+        spots: planSpots.map((s, idx) => ({ spot_id: s.id, rank: idx })),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "day-plans", memberId] });
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "day-plan"] });
+    },
+  });
+
+  const quickAddMutation = useMutation({
+    mutationFn: ({ sourceUrl }) =>
+      apiPost(`/trips/${tripId}/spots/preview`, {
+        source_url: sourceUrl,
+      }),
+    onSuccess: (data, variables) => {
+      setQuickAddError(null);
+      setPreviewError(null);
+      setPreviewSpot(data);
+      setPreviewUrl(data?.source_url || variables.sourceUrl);
+      if (!variables.fromModal) {
+        setPreviewCategoryIds([]);
+      }
+    },
+    onError: (_err, variables) => {
+      const msg = "Unable to find the spot. The link must be a Google Maps link";
+      if (variables?.fromModal) {
+        setPreviewError(msg);
+      } else {
+        setQuickAddError(msg);
+      }
+    },
+  });
+
+  const savePreviewSpotMutation = useMutation({
+    mutationFn: () =>
+      apiPost(`/trips/${tripId}/spots`, {
+        spot: {
+          source_url: previewSpot.source_url,
+          category_ids: previewCategoryIds,
+        },
+      }),
+    onSuccess: (createdSpot) => {
+      setPreviewSpot(null);
+      setPreviewUrl("");
+      setPreviewCategoryIds([]);
+      setPreviewError(null);
+      setQuickAddUrl("");
+      setQuickAddError(null);
+      queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === "trip" && String(q.queryKey[1]) === String(tripId),
+      });
+      if (createdSpot?.id) {
+        setNewlyAddedSpotId(createdSpot.id);
+        setSelectedSpotId(createdSpot.id);
+        if (map && createdSpot.latitude && createdSpot.longitude) {
+          map.panTo({ lat: createdSpot.latitude, lng: createdSpot.longitude });
+        }
+      }
+    },
+  });
+
+  const updateSpotMutation = useMutation({
+    mutationFn: ({ spotId, payload }) =>
+      apiPatch(`/trips/${tripId}/spots/${spotId}`, { spot: payload }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "spots"] });
+    },
+  });
+
+  const deleteSpotMutation = useMutation({
+    mutationFn: (spotId) => apiDelete(`/trips/${tripId}/spots/${spotId}`),
+    onSuccess: () => {
+      setSelectedSpotId(null);
+      setNewlyAddedSpotId(null);
+      queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === "trip" && String(q.queryKey[1]) === String(tripId),
+      });
+    },
+  });
+
+  const handleQuickAddSubmit = (e) => {
+    e.preventDefault();
+    if (!quickAddUrl.trim()) return;
+    setQuickAddError(null);
+    quickAddMutation.mutate({ sourceUrl: quickAddUrl.trim(), fromModal: false });
+  };
 
   // Initialize Google Maps
   useEffect(() => {
@@ -285,7 +365,7 @@ export default function MapView({ trip, spots = [] }) {
   const initMap = () => {
     if (!mapRef.current) return;
 
-    let center = { lat: 35.6762, lng: 139.6503 }; // Tokyo default
+    let center = { lat: 35.6762, lng: 139.6503 };
     if (spots && spots.length > 0 && spots[0].latitude && spots[0].longitude) {
       center = { lat: spots[0].latitude, lng: spots[0].longitude };
     }
@@ -294,64 +374,23 @@ export default function MapView({ trip, spots = [] }) {
       center,
       zoom: 13,
       disableDefaultUI: false,
+      gestureHandling: "greedy",
     });
+
+    mapInstance.addListener("click", () => {
+      setSelectedSpotId(null);
+      setNewlyAddedSpotId(null);
+    });
+
+    const overlay = new window.google.maps.OverlayView();
+    overlay.draw = () => {};
+    overlay.setMap(mapInstance);
+    overlayRef.current = overlay;
 
     setMap(mapInstance);
   };
 
-  const formattedSpots = useMemo(() => {
-    return spots.map((s) => {
-      const categories = s.categories ? s.categories.map(c => c.name) : ["Landmarks"];
-      return {
-        ...s,
-        categories,
-      };
-    });
-  }, [spots]);
-
-  const formattedAccommodations = useMemo(() => {
-    return accommodations.map((a) => {
-      // Build date range array between start_date and end_date
-      const dRange = [];
-      if (a.start_date && a.end_date) {
-        const curr = new Date(a.start_date);
-        const end = new Date(a.end_date);
-        while (curr <= end) {
-          dRange.push(curr.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
-          curr.setDate(curr.getDate() + 1);
-        }
-      }
-      return {
-        ...a,
-        dateRange: dRange.length > 0 ? dRange : formattedDates,
-      };
-    });
-  }, [accommodations, formattedDates]);
-
-  const toggleCategory = (cat) => {
-    setActiveCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
-
-  const visibleSpots = useMemo(() => {
-    return formattedSpots.filter(
-      (s) => activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c))
-    );
-  }, [formattedSpots, activeCategories]);
-
-  const relevantAccommodations = formattedAccommodations.filter((a) =>
-    a.dateRange.includes(selectedDate)
-  );
-  const hasOverlap = relevantAccommodations.length > 1;
-
-  const effectiveActiveId = hasOverlap
-    ? (activeAccommodationId || relevantAccommodations[0]?.id)
-    : relevantAccommodations[0]?.id ?? null;
-
-  const selectedSpot = selectedSpotId ? formattedSpots.find((s) => s.id === selectedSpotId) : null;
-
-  // Render custom colored circle dot markers on Google Map instance
+  // Render markers on Google Map
   useEffect(() => {
     if (!map || !window.google || !window.google.maps) return;
 
@@ -369,489 +408,1306 @@ export default function MapView({ trip, spots = [] }) {
 
       const isSelected = spot.id === selectedSpotId;
       const isHovered = spot.id === hoveredSpotId;
-      const primaryCat = spot.categories[0] || "Landmarks";
-      const color = categoryColors[primaryCat] || "#2B6E6E";
+      const status = getSpotPlanStatus(spot.id);
 
-      const scale = isSelected || isHovered ? 1.4 : 1.0;
+      const matchingCat =
+        activeCategories.length > 0
+          ? spot.categories.find((c) => activeCategories.includes(c)) || spot.categories[0]
+          : spot.categories[0];
+      const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
-      // Custom SVG dot marker
+      let fillColor = "#FAF7F1";
+      let fillOpacity = 1;
+      let strokeColor = catColor;
+      let strokeWeight = isSelected ? 3 : 2.5;
+      if (status === "on-day") {
+        fillColor = catColor;
+        fillOpacity = 1;
+        strokeWeight = 0;
+      } else if (status === "other-day") {
+        fillColor = catColor;
+        fillOpacity = 0.45;
+        strokeWeight = 0;
+      }
+
+      const scale = isSelected ? 12 : isHovered ? 10.5 : 8;
+
       const svgIcon = {
         path: window.google.maps.SymbolPath.CIRCLE,
-        fillColor: color,
-        fillOpacity: 1,
-        strokeColor: "#FFFFFF",
-        strokeWeight: 2.5,
-        scale: 8 * scale,
+        fillColor,
+        fillOpacity,
+        strokeColor,
+        strokeWeight,
+        scale,
       };
 
       const marker = new window.google.maps.Marker({
         position: pos,
         map,
-        title: spot.name,
         icon: svgIcon,
-        zIndex: isSelected || isHovered ? 100 : 1,
+        zIndex: isSelected ? 200 : isHovered ? 150 : 10,
       });
 
       marker.addListener("click", () => {
         setSelectedSpotId(spot.id);
+        setNewlyAddedSpotId(null);
+      });
+      marker.addListener("mouseover", () => {
+        setHoveredSpotId(spot.id);
+        const proj = overlayRef.current?.getProjection();
+        if (proj) {
+          const pt = proj.fromLatLngToContainerPixel(marker.getPosition());
+          if (pt) setHoveredPinPos({ x: pt.x, y: pt.y });
+        }
+      });
+      marker.addListener("mouseout", () => {
+        setHoveredSpotId((prev) => (prev === spot.id ? null : prev));
+        setHoveredPinPos(null);
       });
 
       markersRef.current.push(marker);
     });
 
-    // Render accommodation marker
-    const activeAcc = relevantAccommodations.find((a) => a.id === effectiveActiveId);
-    if (activeAcc && activeAcc.latitude && activeAcc.longitude) {
+    // Render relevant accommodation markers
+    relevantAccommodations.forEach((acc) => {
+      if (!acc.latitude || !acc.longitude) return;
       hasPoints = true;
-      const accPos = { lat: activeAcc.latitude, lng: activeAcc.longitude };
+      const accPos = { lat: acc.latitude, lng: acc.longitude };
       bounds.extend(accPos);
 
-      const isAccSelected = activeAcc.id === selectedAccommodationId;
-
-      // SVG path matching Home icon from mockup
+      const isActive = acc.id === effectiveActiveId;
       const homeSvgPath = "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z";
       const accIcon = {
         path: homeSvgPath,
-        fillColor: isAccSelected ? "#C98A2E" : "#1F2E35",
+        fillColor: isActive ? "#1F2E35" : "#FAF7F1",
         fillOpacity: 1,
-        strokeColor: "#FAF7F1",
+        strokeColor: isActive ? "#FAF7F1" : "#8A8270",
         strokeWeight: 1.5,
-        scale: 1.2,
+        scale: isActive ? 1.25 : 1.05,
         anchor: new window.google.maps.Point(12, 12),
       };
 
       const accMarker = new window.google.maps.Marker({
         position: accPos,
         map,
-        title: `Accommodation: ${activeAcc.name}`,
+        title: `Accommodation: ${acc.name}`,
         icon: accIcon,
-        zIndex: 200,
+        zIndex: isActive ? 180 : 120,
       });
 
       accMarker.addListener("click", () => {
-        setSelectedAccommodationId(activeAcc.id === selectedAccommodationId ? null : activeAcc.id);
-        setSelectedSpotId(null);
+        setActiveAccommodationId(acc.id);
       });
 
       markersRef.current.push(accMarker);
-    }
-    if (hasPoints) {
+    });
+
+    if (hasPoints && !selectedSpotId) {
       map.fitBounds(bounds);
     }
-  }, [map, visibleSpots, selectedSpotId, selectedAccommodationId, hoveredSpotId, categoryColors, relevantAccommodations, effectiveActiveId]);
+  }, [
+    map,
+    visibleSpots,
+    selectedSpotId,
+    relevantAccommodations,
+    effectiveActiveId,
+    myPlanByDate,
+    selectedRawDate,
+    activeCategories,
+    categoryColors,
+  ]);
+
+  const handleSaveNote = () => {
+    if (!selectedSpot) return;
+    setEditingNote(false);
+    if (noteDraft.trim() !== (selectedSpot.note || "")) {
+      updateSpotMutation.mutate({
+        spotId: selectedSpot.id,
+        payload: { note: noteDraft.trim() },
+      });
+    }
+  };
+
+  const handleToggleSpotCategory = (catObj) => {
+    if (!selectedSpot) return;
+    const currentCatIds = (selectedSpot.categories || [])
+      .map((name) => tripCategories.find((c) => c.name === name)?.id)
+      .filter(Boolean);
+    const nextIds = currentCatIds.includes(catObj.id)
+      ? currentCatIds.filter((id) => id !== catObj.id)
+      : [...currentCatIds, catObj.id];
+
+    updateSpotMutation.mutate({
+      spotId: selectedSpot.id,
+      payload: { category_ids: nextIds },
+    });
+  };
+
+  const formatShortDate = (isoStr) => {
+    const idx = rawDates.indexOf(isoStr);
+    return idx >= 0 ? formattedDates[idx] : isoStr;
+  };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      {/* Category Filter Pills */}
-      <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", background: "#FFFFFF", padding: "12px 16px", borderRadius: "10px", border: "1px solid var(--color-border)" }}>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-          <span style={{ fontFamily: "var(--font-ibm-plex-mono), monospace", fontSize: "11px", color: "var(--color-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginRight: "4px" }}>
-            Filter:
-          </span>
-          {allCategories.map((cat) => {
-            const isActive = activeCategories.includes(cat);
-            const color = categoryColors[cat] || "#2B6E6E";
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "calc(100dvh - 120px)",
+        minHeight: "500px",
+        border: "1px solid var(--color-border)",
+        borderRadius: "14px",
+        overflow: "hidden",
+        background: "#FFFFFF",
+      }}
+    >
+      {/* Top Control Strip (fixed height) */}
+      <div
+        style={{
+          padding: "12px 16px",
+          flex: "none",
+          background: "#FFFFFF",
+          display: "flex",
+          flexDirection: "column",
+          gap: "10px",
+        }}
+      >
+        {/* Date Selector Strip with Quick-Peek */}
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", position: "relative" }}>
+          {rawDates.map((iso, idx) => {
+            const label = formattedDates[idx];
+            const isSelected = idx === selectedDateIdx;
+            const daySpots = myPlanByDate[iso] || [];
+            const isPeeking = peekDate === iso;
+
             return (
-              <button
-                key={cat}
-                onClick={() => toggleCategory(cat)}
-                style={{
-                  border: `1.5px solid ${color}`,
-                  background: isActive ? color : "#FFFFFF",
-                  color: isActive ? "#FFFFFF" : color,
-                  borderRadius: "8px",
-                  padding: "6px 12px",
-                  fontFamily: "var(--font-inter), sans-serif",
-                  fontSize: "12.5px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  transition: "all 0.15s ease",
-                }}
+              <div
+                key={iso}
+                style={{ position: "relative" }}
+                onMouseEnter={() => setPeekDate(iso)}
+                onMouseLeave={() => setPeekDate((prev) => (prev === iso ? null : prev))}
               >
-                {cat}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isSelected) {
+                      setSelectedDateIdx(idx);
+                    }
+                  }}
+                  style={{
+                    border: isSelected
+                      ? "1.5px solid var(--color-ink)"
+                      : isPeeking
+                      ? "1.5px solid var(--color-ink)"
+                      : "1.5px solid var(--color-border)",
+                    borderRadius: "8px",
+                    padding: "5px 12px",
+                    minWidth: "78px",
+                    background: isSelected ? "var(--color-ink)" : "#FFFFFF",
+                    color: isSelected ? "#FFFFFF" : "var(--color-ink)",
+                    cursor: isSelected ? "default" : "pointer",
+                    textAlign: "left",
+                    fontFamily: "var(--font-inter), sans-serif",
+                  }}
+                >
+                  <div style={{ fontSize: "12.5px", fontWeight: 600 }}>{label}</div>
+                  <div
+                    style={{
+                      fontSize: "11px",
+                      color: isSelected ? "#D7D2C8" : "var(--color-muted)",
+                    }}
+                  >
+                    {daySpots.length} {daySpots.length === 1 ? "Spot" : "Spots"}
+                  </div>
+                </button>
+
+                {/* Quick-Peek Popover */}
+                {isPeeking && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "calc(100% + 6px)",
+                      left: 0,
+                      width: "260px",
+                      background: "#FFFFFF",
+                      border: "1.5px solid var(--color-ink)",
+                      borderRadius: "10px",
+                      padding: "10px 12px",
+                      boxShadow: "0 4px 14px rgba(31,46,53,0.16)",
+                      zIndex: 40,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontFamily: "var(--font-ibm-plex-mono), monospace",
+                        fontSize: "10.5px",
+                        fontWeight: 600,
+                        color: "var(--color-muted)",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.04em",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      {label} · my plan · {daySpots.length}{" "}
+                      {daySpots.length === 1 ? "Spot" : "Spots"}
+                    </div>
+
+                    {daySpots.length === 0 ? (
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          color: "var(--color-muted)",
+                          fontFamily: "var(--font-inter), sans-serif",
+                        }}
+                      >
+                        Nothing planned for {label} yet.
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                        {daySpots.map((s) => (
+                          <div
+                            key={s.id}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "8px",
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontSize: "12.5px",
+                                fontWeight: 600,
+                                color: "var(--color-ink)",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {s.name}
+                            </span>
+                            <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
+                              {(s.categories || []).slice(0, 2).map((c) => (
+                                <StampBadge
+                                  key={c.id || c.name || c}
+                                  label={c.name || c}
+                                  categoryColors={categoryColors}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {onOpenDayPlan && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenDayPlan(iso)}
+                        style={{
+                          marginTop: "8px",
+                          paddingTop: "6px",
+                          borderTop: "1px solid var(--color-border)",
+                          borderLeft: "none",
+                          borderRight: "none",
+                          borderBottom: "none",
+                          background: "none",
+                          width: "100%",
+                          textAlign: "left",
+                          fontSize: "12px",
+                          color: "var(--color-muted)",
+                          cursor: "pointer",
+                          fontFamily: "var(--font-inter), sans-serif",
+                        }}
+                      >
+                        Open Day Plan →
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             );
           })}
-          {activeCategories.length > 0 && (
-            <button
-              onClick={() => setActiveCategories([])}
-              style={{ border: "none", background: "none", color: "var(--color-muted)", fontFamily: "var(--font-inter), sans-serif", fontSize: "12px", cursor: "pointer", textDecoration: "underline", marginLeft: "4px" }}
-            >
-              Clear filters
-            </button>
-          )}
         </div>
+
+        {/* Category Filter Chips + Quick-Add Bar */}
+        <div
+          style={{
+            display: "flex",
+            gap: "10px",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+            {allCategories.map((cat) => {
+              const isActive = activeCategories.includes(cat);
+              const color = categoryColors[cat] || "#2B6E6E";
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => toggleCategory(cat)}
+                  style={{
+                    border: `1.5px solid ${color}`,
+                    background: isActive ? color : "#FFFFFF",
+                    color: isActive ? "#FFFFFF" : color,
+                    borderRadius: "20px",
+                    padding: "3px 11px",
+                    fontFamily: "var(--font-inter), sans-serif",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+            {activeCategories.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveCategories([])}
+                style={{
+                  border: "none",
+                  background: "none",
+                  color: "var(--color-muted)",
+                  fontSize: "12px",
+                  cursor: "pointer",
+                  textDecoration: "underline",
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleQuickAddSubmit}
+            style={{
+              display: "flex",
+              gap: "8px",
+              flex: "1 1 260px",
+              maxWidth: "420px",
+              alignItems: "center",
+            }}
+          >
+            <input
+              ref={quickAddInputRef}
+              value={quickAddUrl}
+              onChange={(e) => setQuickAddUrl(e.target.value)}
+              placeholder="Paste a Google or Apple Maps link to add a Spot"
+              disabled={quickAddMutation.isPending}
+              style={{
+                flex: 1,
+                border: "1.5px dashed var(--color-border)",
+                borderRadius: "8px",
+                padding: "6px 10px",
+                fontFamily: "var(--font-inter), sans-serif",
+                fontSize: "12.5px",
+                color: "var(--color-ink)",
+                background: "#FAF7F1",
+              }}
+            />
+            <button
+              type="submit"
+              disabled={quickAddMutation.isPending || !quickAddUrl.trim()}
+              style={{
+                border: "1.5px solid var(--color-ink)",
+                borderRadius: "8px",
+                padding: "6px 14px",
+                background: "var(--color-ink)",
+                color: "#FFFFFF",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                cursor: quickAddMutation.isPending ? "wait" : "pointer",
+              }}
+            >
+              Add
+            </button>
+          </form>
+        </div>
+
+        {/* Quick-Add Error */}
+        {quickAddError && (
+          <div
+            style={{
+              border: "1.5px solid var(--color-rust)",
+              borderRadius: "8px",
+              padding: "7px 10px",
+              fontSize: "12.5px",
+              color: "var(--color-rust)",
+              background: "#FDF6F4",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+            }}
+          >
+            <span>{quickAddError}</span>
+            <div style={{ display: "flex", gap: "10px", flexShrink: 0, fontSize: "12px" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickAddError(null);
+                  quickAddInputRef.current?.focus();
+                }}
+                style={{
+                  border: "none",
+                  background: "none",
+                  color: "var(--color-rust)",
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                Edit link
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickAddError(null);
+                  setQuickAddUrl("");
+                }}
+                style={{
+                  border: "none",
+                  background: "none",
+                  color: "var(--color-rust)",
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Map and Side List Layout */}
-      <div style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
-        {/* Map Container */}
-        <div style={{ flex: 1, minWidth: "300px", position: "relative" }}>
-          <div
-            ref={mapRef}
+      {/* Legend Bar (above map) */}
+      <div
+        style={{
+          display: "flex",
+          gap: "16px",
+          flexWrap: "wrap",
+          fontSize: "12px",
+          color: "var(--color-muted)",
+          alignItems: "center",
+          padding: "7px 16px",
+          borderTop: "1px solid var(--color-border)",
+          borderBottom: "1px solid var(--color-border)",
+          background: "#FAF7F1",
+          flex: "none",
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+          <span
             style={{
-              width: "100%",
-              height: "480px",
-              borderRadius: "14px",
-              border: "1px solid var(--color-border)",
-              background: "#F4EFE6",
+              width: "11px",
+              height: "11px",
+              borderRadius: "50%",
+              background: "#1F2E35",
+              display: "inline-block",
             }}
           />
+          On my plan for this day
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+          <span
+            style={{
+              width: "11px",
+              height: "11px",
+              borderRadius: "50%",
+              background: "#A99F8B",
+              display: "inline-block",
+            }}
+          />
+          On my plan for another day
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+          <span
+            style={{
+              width: "11px",
+              height: "11px",
+              borderRadius: "50%",
+              background: "#FAF7F1",
+              border: "2px solid #1F2E35",
+              display: "inline-block",
+            }}
+          />
+          Not on my plan
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+          <span
+            style={{
+              width: "11px",
+              height: "11px",
+              borderRadius: "3px",
+              background: "#1F2E35",
+              display: "inline-block",
+            }}
+          />
+          Active Accommodation
+        </span>
+        {hasOverlap && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            <span
+              style={{
+                width: "11px",
+                height: "11px",
+                borderRadius: "3px",
+                background: "#FFFFFF",
+                border: "1.5px dashed #8A8270",
+                display: "inline-block",
+              }}
+            />
+            Other Accommodation on this date
+          </span>
+        )}
+      </div>
 
-          {/* Accommodation overlay — anchored to the map top-right */}
+      {/* Map Canvas (fills remaining height) */}
+      <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
+        <div
+          ref={mapRef}
+          style={{
+            width: "100%",
+            height: "100%",
+            background: "#F4EFE6",
+          }}
+        />
+
+        {/* Hover Preview Card (positioned next to hovered pin, styled like side panel) */}
+        {hoveredSpot && hoveredSpot.id !== selectedSpotId && hoveredPinPos && (
           <div
             style={{
               position: "absolute",
-              top: "12px",
-              right: "12px",
-              zIndex: 6,
-              background: "#FAF7F1",
-              border: "1px solid #E4DDCE",
+              top: `${Math.max(8, hoveredPinPos.y - 16)}px`,
+              left: `${hoveredPinPos.x + 18}px`,
+              zIndex: 15,
+              background: "#FFFFFF",
+              color: "var(--color-ink)",
+              border: "1.5px solid var(--color-ink)",
               borderRadius: "10px",
-              padding: "10px 12px",
-              boxShadow: "0 2px 8px rgba(31,46,53,0.12)",
-              maxWidth: "220px",
+              padding: "12px 14px",
+              maxWidth: "280px",
+              boxShadow: "0 4px 16px rgba(31,46,53,0.16)",
+              pointerEvents: "none",
+              display: "flex",
+              flexDirection: "column",
+              gap: "6px",
             }}
           >
+            <div
+              style={{
+                fontFamily: "var(--font-fraunces), Georgia, serif",
+                fontSize: "15px",
+                fontWeight: 600,
+                color: "var(--color-ink)",
+                lineHeight: 1.25,
+              }}
+            >
+              {hoveredSpot.name}
+            </div>
+            {hoveredSpot.categories.length > 0 && (
+              <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                {hoveredSpot.categories.map((cat) => (
+                  <StampBadge key={cat} label={cat} categoryColors={categoryColors} />
+                ))}
+              </div>
+            )}
+            {hoveredSpot.address && (
+              <div style={{ fontSize: "12px", color: "var(--color-muted)" }}>
+                {hoveredSpot.address}
+              </div>
+            )}
+            {hoveredSpot.note && (
+              <div
+                style={{
+                  fontSize: "12px",
+                  fontStyle: "italic",
+                  color: "var(--color-ink)",
+                  background: "#FAF7F1",
+                  padding: "4px 7px",
+                  borderRadius: "6px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                “{hoveredSpot.note}”
+              </div>
+            )}
+            <div
+              style={{
+                fontFamily: "var(--font-ibm-plex-mono), monospace",
+                fontSize: "10.5px",
+                color: "var(--color-muted)",
+                paddingTop: "2px",
+              }}
+            >
+              {getSpotPlanStatus(hoveredSpot.id) === "on-day"
+                ? `On your plan for ${selectedFormattedDate}`
+                : getSpotPlanStatus(hoveredSpot.id) === "other-day"
+                ? "On your plan for another day"
+                : "Not on your plan"}
+            </div>
+          </div>
+        )}
+
+        {/* Accommodation Overlay (top-right of map) */}
+        <div
+          style={{
+            position: "absolute",
+            top: "12px",
+            right: "12px",
+            zIndex: 12,
+            background: "#FAF7F1",
+            border: "1px solid var(--color-border)",
+            borderRadius: "10px",
+            padding: selectedSpot ? "6px 10px" : "9px 12px",
+            boxShadow: "0 2px 10px rgba(31,46,53,0.14)",
+            maxWidth: "230px",
+          }}
+        >
+          {selectedSpot ? (
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "5px",
-                fontFamily: "var(--font-ibm-plex-mono), monospace",
-                fontSize: "10px",
-                letterSpacing: "0.05em",
-                textTransform: "uppercase",
-                color: "#8A8270",
-                marginBottom: "6px",
+                gap: "6px",
+                fontSize: "12px",
+                fontWeight: 600,
+                color: "var(--color-ink)",
               }}
             >
-              <Home size={11} strokeWidth={2} />
-              Accommodation
+              <Home size={12} />
+              <span>
+                {relevantAccommodations.find((a) => a.id === effectiveActiveId)?.name ||
+                  `No stay for ${selectedFormattedDate}`}
+              </span>
             </div>
-            <select
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              style={{
-                width: "100%",
-                fontFamily: "var(--font-inter), sans-serif",
-                fontSize: "12.5px",
-                color: "#1F2E35",
-                border: "1px solid #E4DDCE",
-                borderRadius: "6px",
-                padding: "5px 7px",
-                marginBottom: "8px",
-                background: "#FFFFFF",
-              }}
-            >
-              {formattedDates.map((date, idx) => (
-                <option key={rawDates[idx]} value={date}>
-                  {date}
-                </option>
-              ))}
-            </select>
-
-            {relevantAccommodations.length === 0 && (
-              <div style={{ fontFamily: "var(--font-inter), sans-serif", fontSize: "12px", color: "#A99F8B" }}>
-                No Accommodation set for {selectedDate}.
-              </div>
-            )}
-
-            {!hasOverlap && relevantAccommodations.length === 1 && (
+          ) : (
+            <>
               <div
                 style={{
+                  fontFamily: "var(--font-ibm-plex-mono), monospace",
+                  fontSize: "10px",
+                  letterSpacing: "0.05em",
+                  textTransform: "uppercase",
+                  color: "var(--color-muted)",
+                  marginBottom: "4px",
                   display: "flex",
                   alignItems: "center",
-                  gap: "6px",
-                  fontFamily: "var(--font-inter), sans-serif",
-                  fontSize: "12.5px",
-                  fontWeight: 500,
-                  color: "#1F2E35",
+                  gap: "5px",
                 }}
               >
-                <Home size={12} strokeWidth={2} />
-                {relevantAccommodations[0].name}
+                <Home size={11} />
+                Stay for {selectedFormattedDate}
+              </div>
+
+              {relevantAccommodations.length === 0 && (
+                <div style={{ fontSize: "12px", color: "var(--color-muted)" }}>
+                  No Accommodation set for {selectedFormattedDate}. Add one in Stays.
+                </div>
+              )}
+
+              {relevantAccommodations.length === 1 && (
+                <div style={{ fontSize: "12.5px", fontWeight: 500, color: "var(--color-ink)" }}>
+                  {relevantAccommodations[0].name} · active
+                </div>
+              )}
+
+              {hasOverlap && (
+                <div>
+                  <div style={{ fontSize: "11px", color: "#8A6017", marginBottom: "6px" }}>
+                    {relevantAccommodations.length} stays overlap. Choose the active one:
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+                    {relevantAccommodations.map((a) => {
+                      const active = a.id === effectiveActiveId;
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => setActiveAccommodationId(a.id)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "7px",
+                            padding: "5px 8px",
+                            borderRadius: "6px",
+                            border: active
+                              ? "1.5px solid var(--color-ink)"
+                              : "1px solid var(--color-border)",
+                            background: active ? "#FFFFFF" : "transparent",
+                            color: "var(--color-ink)",
+                            fontSize: "12px",
+                            fontWeight: active ? 600 : 400,
+                            cursor: "pointer",
+                            textAlign: "left",
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: "12px",
+                              height: "12px",
+                              borderRadius: "50%",
+                              border: "1.5px solid var(--color-ink)",
+                              background: active
+                                ? "radial-gradient(var(--color-ink) 3.5px, #FFFFFF 4px)"
+                                : "#FFFFFF",
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span>{a.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Left Side Spot Panel (anchored to left of map) */}
+        {selectedSpot && (
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              bottom: 0,
+              width: "340px",
+              maxWidth: "85%",
+              background: "#FFFFFF",
+              borderRight: "1.5px solid var(--color-ink)",
+              padding: "16px 18px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px",
+              boxShadow: "4px 0 16px rgba(31,46,53,0.16)",
+              zIndex: 20,
+              overflowY: "auto",
+            }}
+          >
+            {/* Top row: Day Plan toggle + ... + X */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                {(() => {
+                  const isOnDay = getSpotPlanStatus(selectedSpot.id) === "on-day";
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleDayPlanMutation.mutate({
+                          spotId: selectedSpot.id,
+                          date: selectedRawDate,
+                          assign: !isOnDay,
+                        })
+                      }
+                      title={
+                        isOnDay
+                          ? `On my plan for ${selectedFormattedDate}`
+                          : `Add to my plan for ${selectedFormattedDate}`
+                      }
+                      aria-label={
+                        isOnDay
+                          ? `Remove from my plan for ${selectedFormattedDate}`
+                          : `Add to my plan for ${selectedFormattedDate}`
+                      }
+                      style={{
+                        width: "30px",
+                        height: "30px",
+                        borderRadius: "50%",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        border: "2px solid var(--color-ink)",
+                        background: isOnDay ? "var(--color-ink)" : "#FFFFFF",
+                        color: isOnDay ? "#FFFFFF" : "var(--color-ink)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {isOnDay ? <Check size={16} strokeWidth={2.5} /> : <Plus size={16} strokeWidth={2.5} />}
+                    </button>
+                  );
+                })()}
+                <span style={{ fontSize: "12px", color: "var(--color-muted)" }}>
+                  {getSpotPlanStatus(selectedSpot.id) === "on-day"
+                    ? `On my plan · ${selectedFormattedDate}`
+                    : `Add to ${selectedFormattedDate}`}
+                </span>
+              </div>
+
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <Dropdown
+                  isOpen={showMoreMenu}
+                  onClose={() => setShowMoreMenu(false)}
+                  align="right"
+                  width="130px"
+                  trigger={
+                    <button
+                      type="button"
+                      onClick={() => setShowMoreMenu((v) => !v)}
+                      aria-label="More options"
+                      style={{
+                        border: "none",
+                        background: "none",
+                        color: "var(--color-muted)",
+                        cursor: "pointer",
+                        display: "flex",
+                        padding: "4px",
+                      }}
+                    >
+                      <MoreHorizontal size={16} />
+                    </button>
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      deleteSpotMutation.mutate(selectedSpot.id);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      width: "100%",
+                      border: "none",
+                      background: "none",
+                      color: "var(--color-rust)",
+                      fontSize: "12.5px",
+                      cursor: "pointer",
+                      padding: "4px 6px",
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    Delete Spot
+                  </button>
+                </Dropdown>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSpotId(null);
+                    setNewlyAddedSpotId(null);
+                  }}
+                  aria-label="Close panel"
+                  style={{
+                    border: "none",
+                    background: "none",
+                    color: "var(--color-muted)",
+                    cursor: "pointer",
+                    display: "flex",
+                    padding: "4px",
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Spot Photo */}
+            {selectedSpot.photo_reference && (
+              <div style={{ borderRadius: "8px", overflow: "hidden", flexShrink: 0 }}>
+                <SpotPhoto spot={selectedSpot} height={150} />
               </div>
             )}
 
-            {hasOverlap && (
-              <div>
+            {/* Spot Name */}
+            <div
+              style={{
+                fontFamily: "var(--font-fraunces), Georgia, serif",
+                fontSize: "19px",
+                fontWeight: 600,
+                color: "var(--color-ink)",
+                lineHeight: 1.25,
+              }}
+            >
+              {selectedSpot.name}
+            </div>
+
+            {/* Categories */}
+            <div style={{ display: "flex", gap: "5px", flexWrap: "wrap", alignItems: "center", position: "relative" }}>
+              {selectedSpot.categories.map((cat) => (
+                <StampBadge key={cat} label={cat} categoryColors={categoryColors} />
+              ))}
+              <button
+                type="button"
+                onClick={() => setShowCatPicker((v) => !v)}
+                title="Add or edit categories"
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "4px",
+                  padding: "1px 6px",
+                  fontSize: "11px",
+                  background: "#FFFFFF",
+                  color: "var(--color-muted)",
+                  cursor: "pointer",
+                }}
+              >
+                +
+              </button>
+
+              {showCatPicker && (
                 <div
                   style={{
-                    fontFamily: "var(--font-inter), sans-serif",
-                    fontSize: "11px",
-                    color: "#8A6017",
-                    marginBottom: "5px",
+                    position: "absolute",
+                    top: "calc(100% + 6px)",
+                    left: 0,
+                    background: "#FFFFFF",
+                    border: "1px solid var(--color-border)",
+                    borderRadius: "8px",
+                    padding: "6px",
+                    boxShadow: "0 4px 12px rgba(31,46,53,0.15)",
+                    zIndex: 30,
+                    minWidth: "160px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
                   }}
                 >
-                  2 overlap — set active:
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
-                  {relevantAccommodations.map((a) => {
-                    const active = a.id === effectiveActiveId;
+                  {tripCategories.map((catObj) => {
+                    const checked = selectedSpot.categories.includes(catObj.name);
                     return (
                       <button
-                        key={a.id}
-                        className="accom-chip"
-                        onClick={() => setActiveAccommodationId(a.id)}
+                        key={catObj.id}
+                        type="button"
+                        onClick={() => handleToggleSpotCategory(catObj)}
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          gap: "5px",
-                          fontFamily: "var(--font-inter), sans-serif",
+                          justifyContent: "space-between",
+                          padding: "4px 8px",
+                          border: "none",
+                          borderRadius: "5px",
+                          background: checked ? "rgba(43,110,110,0.1)" : "transparent",
+                          color: "var(--color-ink)",
                           fontSize: "12px",
-                          fontWeight: 500,
-                          padding: "5px 9px",
-                          borderRadius: "6px",
-                          border: `1.5px solid ${active ? "#1F2E35" : "#E4DDCE"}`,
-                          background: active ? "#1F2E35" : "#FFFFFF",
-                          color: active ? "#FAF7F1" : "#1F2E35",
+                          cursor: "pointer",
                           textAlign: "left",
                         }}
                       >
-                        <Home size={11} strokeWidth={2} />
-                        {a.name}
+                        <span>{catObj.name}</span>
+                        {checked && <Check size={13} />}
                       </button>
                     );
                   })}
                 </div>
+              )}
+            </div>
+
+            {/* Address */}
+            {selectedSpot.address && (
+              <div style={{ fontSize: "12.5px", color: "var(--color-muted)" }}>
+                {selectedSpot.address}
               </div>
             )}
-          </div>
 
-          {/* Floating Selected Accommodation Card Overlay */}
-          {selectedAccommodationId && (() => {
-            const acc = accommodations.find((a) => a.id === selectedAccommodationId);
-            if (!acc) return null;
-            return (
-              <div
+            {/* Note (full text, click to edit inline) */}
+            {editingNote ? (
+              <textarea
+                autoFocus
+                rows={3}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setEditingNote(false);
+                }}
+                onBlur={handleSaveNote}
+                placeholder="Add a note..."
                 style={{
-                  position: "absolute",
-                  bottom: "16px",
-                  left: "16px",
-                  right: "16px",
-                  background: "#FFFFFF",
-                  border: "1.5px solid var(--color-ink)",
-                  borderRadius: "12px",
-                  padding: "16px",
-                  boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
-                  zIndex: 10,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
+                  width: "100%",
+                  border: "1px solid var(--color-ink)",
+                  borderRadius: "6px",
+                  padding: "6px 8px",
+                  fontSize: "12.5px",
+                  color: "var(--color-ink)",
+                  fontFamily: "var(--font-inter), sans-serif",
+                  resize: "vertical",
+                }}
+              />
+            ) : (
+              <div
+                onClick={() => setEditingNote(true)}
+                title="Click to edit note"
+                style={{
+                  fontSize: "13px",
+                  fontStyle: selectedSpot.note ? "italic" : "normal",
+                  color: selectedSpot.note ? "var(--color-ink)" : "var(--color-muted)",
+                  cursor: "pointer",
+                  lineHeight: 1.45,
+                  padding: "6px 8px",
+                  borderRadius: "6px",
+                  background: "#FAF7F1",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        fontFamily: "var(--font-fraunces), serif",
-                        fontWeight: 600,
-                        fontSize: "16px",
-                        color: "var(--color-ink)",
-                        marginBottom: "2px",
-                      }}
-                    >
-                      <Home size={16} color="var(--color-teal)" />
-                      {acc.name}
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        fontFamily: "var(--font-ibm-plex-mono), monospace",
-                        fontSize: "10.5px",
-                        color: "#8A8270",
-                      }}
-                    >
-                      <MapPin size={10} strokeWidth={2} />
-                      {acc.address || "Address not provided"}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setSelectedAccommodationId(null)}
-                    style={{ border: "none", background: "none", cursor: "pointer", color: "#8A8270", padding: 0 }}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
+                {selectedSpot.note ? `“${selectedSpot.note}”` : "Add a note"}
+              </div>
+            )}
 
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "12px", color: "var(--color-ink-muted)", marginTop: "4px" }}>
-                  <span style={{ fontWeight: 500 }}>Stay Dates:</span> {acc.start_date} → {acc.end_date}
-                  {acc.active && (
-                    <span style={{ background: "rgba(43, 110, 110, 0.15)", color: "var(--color-teal)", padding: "2px 6px", borderRadius: "4px", fontWeight: 600, fontSize: "11px" }}>
-                      Active
+            {/* Member circles who have it planned */}
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "auto", paddingTop: "8px", borderTop: "1px solid var(--color-border)" }}>
+              {(() => {
+                const myDates = rawDates.filter((d) =>
+                  (myPlanByDate[d] || []).some((s) => s.id === selectedSpot.id)
+                );
+                if (myDates.length === 0) {
+                  return (
+                    <span style={{ fontSize: "12px", color: "var(--color-muted)" }}>
+                      Not on anyone&apos;s plan yet
+                      {newlyAddedSpotId === selectedSpot.id && (
+                        <>
+                          {" · "}
+                          <button
+                            type="button"
+                            onClick={() => deleteSpotMutation.mutate(selectedSpot.id)}
+                            style={{
+                              border: "none",
+                              background: "none",
+                              color: "var(--color-rust)",
+                              textDecoration: "underline",
+                              cursor: "pointer",
+                              fontSize: "12px",
+                              padding: 0,
+                            }}
+                          >
+                            Undo
+                          </button>
+                        </>
+                      )}
                     </span>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-          {selectedSpot && (
-            <div
-              style={{
-                position: "absolute",
-                bottom: "16px",
-                left: "16px",
-                right: "16px",
-                background: "#FFFFFF",
-                border: "1.5px solid var(--color-ink)",
-                borderRadius: "12px",
-                padding: "16px",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
-                zIndex: 10,
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <div>
-                  <div
+                  );
+                }
+                const onSelected = myDates.includes(selectedRawDate);
+                const me = members[0] || { name: "N" };
+                return (
+                  <span
+                    title={`${me.name || "Me"} · ${myDates.map(formatShortDate).join(", ")}`}
                     style={{
-                      fontFamily: "var(--font-fraunces), serif",
-                      fontWeight: 600,
-                      fontSize: "16px",
-                      color: "var(--color-ink)",
-                      marginBottom: "2px",
-                    }}
-                  >
-                    {selectedSpot.name}
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "50%",
+                      display: "inline-flex",
                       alignItems: "center",
-                      gap: "4px",
-                      fontFamily: "var(--font-ibm-plex-mono), monospace",
-                      fontSize: "10.5px",
-                      color: "#8A8270",
+                      justifyContent: "center",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      background: onSelected ? "var(--color-ink)" : "#DDD8CE",
+                      color: onSelected ? "#FFFFFF" : "#555",
+                      border: onSelected ? "2px solid #FFFFFF" : "2px solid #A99F8B",
+                      boxShadow: onSelected ? "0 0 0 1.5px var(--color-ink)" : "none",
                     }}
                   >
-                    <MapPin size={10} strokeWidth={2} />
-                    {selectedSpot.address}
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedSpotId(null)}
-                  style={{ border: "none", background: "none", cursor: "pointer", color: "#8A8270", padding: 0 }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
-                {selectedSpot.categories.map((c) => (
-                  <StampBadge key={c} label={c} categoryColors={categoryColors} />
-                ))}
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", marginTop: "4px" }}>
-                <AddToPlanDropdown
-                  spotId={selectedSpot.id}
-                  tripId={tripId}
-                  memberId={memberId}
-                  rawDates={rawDates}
-                  dayPlansData={dayPlansData}
-                />
-              </div>
+                    {(me.name || "N").charAt(0).toUpperCase()}
+                  </span>
+                );
+              })()}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+      </div>
 
-        {/* Side list */}
-        <div style={{ flex: "0 0 280px", minWidth: "240px" }}>
+      {/* Spot Preview Pop-up */}
+      {previewSpot && (
+        <div
+          onClick={() => setPreviewSpot(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(31, 46, 53, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+            zIndex: 60,
+          }}
+        >
           <div
+            onClick={(e) => e.stopPropagation()}
             style={{
-              fontFamily: "var(--font-ibm-plex-mono), monospace",
-              fontSize: "11px",
-              color: "#A99F8B",
-              marginBottom: "8px",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
+              background: "#FFFFFF",
+              border: "1.5px solid var(--color-ink)",
+              borderRadius: "14px",
+              padding: "18px 20px",
+              width: "100%",
+              maxWidth: "460px",
+              boxShadow: "0 12px 32px rgba(31,46,53,0.22)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px",
             }}
           >
-            {visibleSpots.length} Spots shown
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "480px", overflowY: "auto" }}>
-            {visibleSpots.map((spot) => {
-              const isSelected = spot.id === selectedSpotId;
-              return (
-                <div
-                  key={spot.id}
-                  className="spot-list-row"
-                  tabIndex={0}
-                  onMouseEnter={() => setHoveredSpotId(spot.id)}
-                  onMouseLeave={() => setHoveredSpotId(null)}
-                  onClick={() => {
-                    setSelectedSpotId(spot.id === selectedSpotId ? null : spot.id);
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    background: "#FFFFFF",
-                    border: `1.5px solid ${isSelected ? "#C98A2E" : "#E4DDCE"}`,
-                    borderRadius: "8px",
-                    padding: "8px 10px",
-                  }}
-                >
-                  <span
-                    style={{
-                      width: "9px",
-                      height: "9px",
-                      borderRadius: "50%",
-                      background: categoryColors[spot.categories[0]] || "#2B6E6E",
-                      flexShrink: 0,
-                    }}
-                  />
-                  <div style={{ minWidth: "0", flex: 1 }}>
-                    <div
-                      style={{
-                        fontFamily: "var(--font-inter), sans-serif",
-                        fontWeight: 500,
-                        fontSize: "13px",
-                        color: "#1F2E35",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {spot.name}
-                    </div>
-                  </div>
-                  <div onClick={(e) => e.stopPropagation()}>
-                    <AddToPlanDropdown
-                      spotId={spot.id}
-                      tripId={tripId}
-                      memberId={memberId}
-                      rawDates={rawDates}
-                      compact
-                      dayPlansData={dayPlansData}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-            {visibleSpots.length === 0 && (
-              <div
+            {/* Top: pre-filled link input + Add button to reload preview */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!previewUrl.trim()) return;
+                setPreviewError(null);
+                quickAddMutation.mutate({ sourceUrl: previewUrl.trim(), fromModal: true });
+              }}
+              style={{ display: "flex", gap: "8px", alignItems: "center" }}
+            >
+              <input
+                value={previewUrl}
+                onChange={(e) => setPreviewUrl(e.target.value)}
+                placeholder="Paste a Google Maps link"
+                disabled={quickAddMutation.isPending}
                 style={{
+                  flex: 1,
+                  border: "1.5px solid var(--color-border)",
+                  borderRadius: "8px",
+                  padding: "7px 10px",
                   fontFamily: "var(--font-inter), sans-serif",
                   fontSize: "12.5px",
-                  color: "#A99F8B",
-                  padding: "10px 4px",
+                  color: "var(--color-ink)",
+                  background: "#FAF7F1",
+                }}
+              />
+              <button
+                type="submit"
+                disabled={quickAddMutation.isPending || !previewUrl.trim()}
+                style={{
+                  border: "1.5px solid var(--color-ink)",
+                  borderRadius: "8px",
+                  padding: "7px 14px",
+                  background: "var(--color-ink)",
+                  color: "#FFFFFF",
+                  fontSize: "12.5px",
+                  fontWeight: 600,
+                  cursor: quickAddMutation.isPending ? "wait" : "pointer",
                 }}
               >
-                No spots match current filters.
+                Add
+              </button>
+            </form>
+
+            {previewError && (
+              <div
+                style={{
+                  border: "1px solid var(--color-rust)",
+                  borderRadius: "8px",
+                  padding: "7px 10px",
+                  fontSize: "12px",
+                  color: "var(--color-rust)",
+                  background: "#FDF6F4",
+                }}
+              >
+                {previewError}
               </div>
             )}
+
+            {/* Previewed Spot Details */}
+            <div>
+              <div
+                style={{
+                  fontFamily: "var(--font-fraunces), Georgia, serif",
+                  fontSize: "18px",
+                  fontWeight: 600,
+                  color: "var(--color-ink)",
+                  marginBottom: "2px",
+                }}
+              >
+                {previewSpot.name}
+              </div>
+              {previewSpot.address && (
+                <div style={{ fontSize: "12.5px", color: "var(--color-muted)" }}>
+                  {previewSpot.address}
+                </div>
+              )}
+            </div>
+
+            {/* Category Selection */}
+            <div>
+              <div
+                style={{
+                  fontFamily: "var(--font-ibm-plex-mono), monospace",
+                  fontSize: "10.5px",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  color: "var(--color-muted)",
+                  marginBottom: "6px",
+                }}
+              >
+                Categories
+              </div>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {tripCategories.map((catObj) => {
+                  const selected = previewCategoryIds.includes(catObj.id);
+                  const color = catObj.color || "#2B6E6E";
+                  return (
+                    <button
+                      key={catObj.id}
+                      type="button"
+                      onClick={() =>
+                        setPreviewCategoryIds((prev) =>
+                          prev.includes(catObj.id)
+                            ? prev.filter((id) => id !== catObj.id)
+                            : [...prev, catObj.id]
+                        )
+                      }
+                      style={{
+                        border: `1.5px solid ${color}`,
+                        background: selected ? color : "#FFFFFF",
+                        color: selected ? "#FFFFFF" : color,
+                        borderRadius: "20px",
+                        padding: "4px 11px",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {catObj.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Footer: Cancel + Save */}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+              <button
+                type="button"
+                onClick={() => setPreviewSpot(null)}
+                style={{
+                  border: "1.5px solid var(--color-border)",
+                  borderRadius: "8px",
+                  padding: "7px 14px",
+                  background: "#FFFFFF",
+                  color: "var(--color-ink)",
+                  fontSize: "12.5px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => savePreviewSpotMutation.mutate()}
+                disabled={savePreviewSpotMutation.isPending}
+                style={{
+                  border: "1.5px solid var(--color-ink)",
+                  borderRadius: "8px",
+                  padding: "7px 16px",
+                  background: "var(--color-ink)",
+                  color: "#FFFFFF",
+                  fontSize: "12.5px",
+                  fontWeight: 600,
+                  cursor: savePreviewSpotMutation.isPending ? "wait" : "pointer",
+                }}
+              >
+                {savePreviewSpotMutation.isPending ? "Saving..." : "Save"}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
