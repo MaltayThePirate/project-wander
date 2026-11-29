@@ -1313,11 +1313,9 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             </div>
 
             {/* Spot Photo */}
-            {selectedSpot.photo_reference && (
-              <div style={{ borderRadius: "8px", overflow: "hidden", flexShrink: 0 }}>
-                <SpotPhoto spot={selectedSpot} height={150} />
-              </div>
-            )}
+            <div style={{ borderRadius: "8px", overflow: "hidden", flexShrink: 0 }}>
+              <SpotPhoto spot={selectedSpot} width="100%" height="150px" />
+            </div>
 
             {/* Spot Name */}
             <div
