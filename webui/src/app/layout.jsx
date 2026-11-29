@@ -1,6 +1,8 @@
 // app/layout.js
 import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 import QueryProvider from "@/components/providers/QueryProvider";
+import UserMenu from "@/components/layout/UserMenu";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -24,13 +26,19 @@ export const metadata = {
   description: "Plan your trip, one day at a time.",
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const cookieStore = await cookies();
+  const isLoggedIn = Boolean(cookieStore.get("auth_token")?.value);
+
   return (
     <html lang="en">
       <body
         className={`${fraunces.variable} ${inter.variable} ${ibmPlexMono.variable}`}
       >
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <UserMenu isLoggedIn={isLoggedIn} />
+          {children}
+        </QueryProvider>
       </body>
     </html>
   );
