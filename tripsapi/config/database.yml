@@ -64,9 +64,10 @@ test:
 production:
   primary: &primary_production
     <<: *default
-    database: tripsapi_production
-    username: tripsapi
-    password: <%= ENV["TRIPSAPI_DATABASE_PASSWORD"] %>
+    database: tripsapi_id4g
+    # username: tripsapi
+    # password: <%= ENV["TRIPSAPI_DATABASE_PASSWORD"] %>
+    url: <%= ENV["DATABASE_URL"]&.sub(/\Apostgres(ql)?:/, "postgis:") %>
   cache:
     <<: *primary_production
     database: tripsapi_production_cache
