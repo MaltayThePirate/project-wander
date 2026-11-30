@@ -65,6 +65,24 @@ module Geocoding
       nil
     end
 
+    def self.fetch_reverse_geocoded_address(lat, lng)
+      uri = URI("https://maps.googleapis.com/maps/api/geocode/json")
+      uri.query = URI.encode_www_form(
+        latlng: "#{lat},#{lng}",
+        key: Rails.application.credentials.google_maps[:geocoding_api_key]
+      )
+
+      response = Net::HTTP.get_response(uri)
+      return nil unless response.is_a?(Net::HTTPSuccess)
+
+      body = JSON.parse(response.body)
+      return nil unless body["status"] == "OK" && body["results"].present?
+
+      body["results"].first["formatted_address"]
+    rescue StandardError
+      nil
+    end
+
     def self.fetch_precise_place(query, lat, lng)
       # Use Google Places Nearby Search / Text Search with strict location and radius
       uri = URI("https://maps.googleapis.com/maps/api/place/textsearch/json")
@@ -127,7 +145,7 @@ module Geocoding
 
       # Fallback: /maps/place/<name>/@lat,lng,zoom
       if (match = uri.path.match(%r{/maps/place/([^/]+)}))
-        return match[1].tr("+", " ")
+        return URI.decode_www_form_component(match[1])
       end
 
       nil
