@@ -18,7 +18,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3000")
 
     unless email_allowed?(auth&.info&.email)
-      redirect_to "#{frontend_url}/auth/error?error=not_invited", allow_other_host: true
+      redirect_to "#{frontend_url}/auth/not-invited", allow_other_host: true
       return
     end
 

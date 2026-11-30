@@ -1,10 +1,7 @@
 import Link from "next/link";
-import { Lock, AlertCircle, ArrowLeft } from "lucide-react";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 
-export default async function AuthErrorPage({ searchParams }) {
-  const { error } = await searchParams;
-  const isNotInvited = error === "not_invited";
-
+export default function AuthErrorPage() {
   return (
     <main
       style={{
@@ -40,22 +37,18 @@ export default async function AuthErrorPage({ searchParams }) {
             margin: "0 auto 20px",
           }}
         >
-          {isNotInvited ? (
-            <Lock size={20} strokeWidth={2.2} color="#C98A2E" />
-          ) : (
-            <AlertCircle size={20} strokeWidth={2.2} color="#B8462F" />
-          )}
+          <AlertCircle size={20} strokeWidth={2.2} color="#B8462F" />
         </div>
 
         <p className="eyebrow-label" style={{ margin: "0 0 8px" }}>
-          {isNotInvited ? "Private Access" : "Sign-In Issue"}
+          Sign-In Issue
         </p>
 
         <h1
           className="page-heading"
           style={{ fontSize: "26px", marginBottom: "12px" }}
         >
-          {isNotInvited ? "Invite Only" : "Authentication Error"}
+          Authentication Error
         </h1>
 
         <p
@@ -66,9 +59,7 @@ export default async function AuthErrorPage({ searchParams }) {
             margin: "0 0 28px",
           }}
         >
-          {isNotInvited
-            ? "Project Wander is currently invite-only. Ask Neil to add your Google account to the allow-list."
-            : "Something went wrong while signing you in. Please try again."}
+          Something went wrong while signing you in. Please try again.
         </p>
 
         <Link

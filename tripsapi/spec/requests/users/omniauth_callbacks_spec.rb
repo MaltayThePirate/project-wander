@@ -52,7 +52,7 @@ RSpec.describe "Users::OmniauthCallbacks", type: :request do
       }.not_to change(User, :count)
 
       expect(response).to have_http_status(:found)
-      expect(response.location).to end_with("/auth/error?error=not_invited")
+      expect(response.location).to end_with("/auth/not-invited")
     end
 
     it "rejects sign in when ALLOWED_EMAILS is empty" do
@@ -64,7 +64,7 @@ RSpec.describe "Users::OmniauthCallbacks", type: :request do
       }.not_to change(User, :count)
 
       expect(response).to have_http_status(:found)
-      expect(response.location).to end_with("/auth/error?error=not_invited")
+      expect(response.location).to end_with("/auth/not-invited")
     end
   end
 end
