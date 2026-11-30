@@ -44,6 +44,7 @@ class TripsController < ApplicationController
       name: trip.name,
       start_date: trip.start_date,
       end_date: trip.end_date,
+      current_user_id: current_user.id,
       accommodations: trip.accommodations.order(start_date: :asc).map { |acc|
         {
           id: acc.id,
