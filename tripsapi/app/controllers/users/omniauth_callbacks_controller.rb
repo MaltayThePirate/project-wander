@@ -14,15 +14,28 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   private
 
   def handle_omniauth
-    user = User.from_omniauth(request.env["omniauth.auth"])
+    auth = request.env["omniauth.auth"]
+    frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3000")
+
+    unless email_allowed?(auth&.info&.email)
+      redirect_to "#{frontend_url}/auth/not-invited", allow_other_host: true
+      return
+    end
+
+    user = User.from_omniauth(auth)
     if user.persisted?
       sign_in(user, store: false)
       token = request.env["warden-jwt_auth.token"]
-      frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3000")
       redirect_to "#{frontend_url}/auth/callback?token=#{token}", allow_other_host: true
     else
-      frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3000")
       redirect_to "#{frontend_url}/auth/error", allow_other_host: true
     end
+  end
+
+  def email_allowed?(email)
+    allowed = JSON.parse(ENV.fetch("ALLOWED_EMAILS", "[]")).map { |e| e.to_s.downcase.strip }
+    allowed.include?(email.to_s.downcase.strip)
+  rescue JSON::ParserError
+    false
   end
 end

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback"];
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/not-invited", "/auth/error"];
 
 export function proxy(request) {
   const { pathname } = request.nextUrl;

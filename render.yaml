@@ -1,0 +1,42 @@
+databases:
+  - name: wander-dev-db
+    plan: free
+    databaseName: tripsapi_production
+    user: tripsapi
+
+services:
+  - type: web
+    name: wander-dev-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./tripsapi/Dockerfile
+    dockerContext: ./tripsapi
+    preDeployCommand: bundle exec rails db:migrate
+    envVars:
+      - key: RAILS_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: wander-dev-db
+          property: connectionString
+      - key: RAILS_MASTER_KEY
+        sync: false
+      - key: FRONTEND_URL
+        value: https://wander-dev-ui.onrender.com
+      - key: ALLOWED_EMAILS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+  - type: web
+    name: wander-dev-ui
+    runtime: node
+    plan: free
+    rootDir: webui
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        value: https://wander-dev-api.onrender.com
