@@ -55,16 +55,16 @@ RSpec.describe "Users::OmniauthCallbacks", type: :request do
       expect(response.location).to end_with("/auth/error?error=not_invited")
     end
 
-    it "allows any email when ALLOWED_EMAILS is empty" do
+    it "rejects sign in when ALLOWED_EMAILS is empty" do
       ENV["ALLOWED_EMAILS"] = "[]"
       mock_google_auth("anyone@gmail.com")
 
       expect {
         get "/users/auth/google_oauth2/callback"
-      }.to change(User, :count).by(1)
+      }.not_to change(User, :count)
 
       expect(response).to have_http_status(:found)
-      expect(response.location).to include("/auth/callback?token=")
+      expect(response.location).to end_with("/auth/error?error=not_invited")
     end
   end
 end

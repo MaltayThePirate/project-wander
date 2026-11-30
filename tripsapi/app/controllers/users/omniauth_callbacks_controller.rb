@@ -34,8 +34,6 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
   def email_allowed?(email)
     allowed = JSON.parse(ENV.fetch("ALLOWED_EMAILS", "[]")).map { |e| e.to_s.downcase.strip }
-    return true if allowed.empty?
-
     allowed.include?(email.to_s.downcase.strip)
   rescue JSON::ParserError
     false
