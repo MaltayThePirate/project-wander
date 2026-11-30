@@ -470,6 +470,7 @@ export default function TripHomePage() {
                         key={spot.id}
                         spot={spot}
                         categories={categories}
+                        currentUserId={trip.current_user_id}
                       />
                     ))}
                   </div>

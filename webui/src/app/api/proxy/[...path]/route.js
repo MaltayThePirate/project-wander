@@ -15,6 +15,10 @@ async function forward(request, path) {
     body: ["GET", "HEAD"].includes(request.method) ? undefined : await request.text(),
   });
 
+  if (res.status === 204) {
+    return new NextResponse(null, { status: 204 });
+  }
+
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
     const data = await res.json().catch(() => null);
