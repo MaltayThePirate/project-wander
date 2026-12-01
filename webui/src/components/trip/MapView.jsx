@@ -98,9 +98,13 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     while (curr <= end) {
       const iso = curr.toISOString().split("T")[0];
       rawDates.push(iso);
-      const formatted = curr.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const formatted = curr.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      });
       formattedDates.push(formatted);
-      curr.setDate(curr.getDate() + 1);
+      curr.setUTCDate(curr.getUTCDate() + 1);
     }
     return { rawDates, formattedDates };
   }, [trip]);
@@ -175,7 +179,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         const end = new Date(a.end_date);
         while (curr <= end) {
           dRange.push(curr.toISOString().split("T")[0]);
-          curr.setDate(curr.getDate() + 1);
+          curr.setUTCDate(curr.getUTCDate() + 1);
         }
       }
       return {
