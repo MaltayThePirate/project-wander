@@ -27,6 +27,15 @@ async function request(path, options = {}) {
   });
 
   if (!response.ok) {
+    if (
+      !isServer &&
+      response.status === 401 &&
+      response.headers.get("X-Token-Expired") === "true" &&
+      !window.location.pathname.startsWith("/login") &&
+      !window.location.pathname.startsWith("/auth")
+    ) {
+      window.location.href = "/login";
+    }
     const body = await response.json().catch(() => ({}));
     throw new Error(body.errors?.join(", ") || body.error || "Request failed");
   }
