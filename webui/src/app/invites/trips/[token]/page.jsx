@@ -28,7 +28,23 @@ export default function TripInvitePage({ params }) {
           return;
         }
         const data = await res.json();
-        if (active) setTrip(data.trip);
+        if (active) {
+          setTrip(data.trip);
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("autoAccept") === "1") {
+            setJoining(true);
+            const acceptRes = await fetch(`/api/proxy/invites/trips/${token}/accept`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+            });
+            if (acceptRes.ok) {
+              const acceptData = await acceptRes.json();
+              router.push(`/trips/${acceptData.trip_id}`);
+              return;
+            }
+            if (active) setJoining(false);
+          }
+        }
       } catch {
         if (active) setError("Could not load invite details.");
       } finally {
@@ -52,7 +68,7 @@ export default function TripInvitePage({ params }) {
 
       if (res.status === 401) {
         document.cookie = `post_login_redirect=${encodeURIComponent(
-          `/invites/trips/${token}`
+          `/invites/trips/${token}?autoAccept=1`
         )}; path=/; max-age=600; SameSite=Lax`;
         router.push("/login");
         return;
