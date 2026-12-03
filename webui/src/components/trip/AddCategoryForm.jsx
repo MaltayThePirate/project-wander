@@ -2,135 +2,112 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, Plus } from "lucide-react";
 import { apiPost } from "@/lib/api";
 
-export default function AddCategoryForm({ tripId, onClose }) {
+export default function AddCategoryForm({ tripId, onCreated }) {
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#4A6FA5");
+  const [color, setColor] = useState("#2B6E6E");
+  const [error, setError] = useState(null);
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
     mutationFn: ({ name, color }) =>
       apiPost(`/trips/${tripId}/categories`, { category: { name, color } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "categories"] });
+    onSuccess: (created) => {
       setName("");
-      onClose();
+      setColor("#2B6E6E");
+      setError(null);
+      queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === "trip" && String(q.queryKey[1]) === String(tripId),
+      });
+      onCreated?.(created);
     },
+    onError: () => setError("Failed to add category."),
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
+    setError(null);
     mutation.mutate({ name: name.trim(), color });
   };
 
   return (
-    <div
-      style={{
-        background: "#FFFFFF",
-        border: "1px solid #E4DDCE",
-        borderRadius: "10px",
-        padding: "16px",
-      }}
-    >
-      <div
+    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+      <form
+        onSubmit={handleSubmit}
         style={{
           display: "flex",
-          justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: "12px",
+          gap: "8px",
         }}
       >
-        <span
+        <label
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
-            fontSize: "11px",
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            color: "#8A8270",
+            width: "28px",
+            height: "28px",
+            borderRadius: "50%",
+            overflow: "hidden",
+            border: "1px solid var(--color-border)",
+            background: color,
+            cursor: "pointer",
+            flexShrink: 0,
+            display: "inline-block",
           }}
+          title="Choose category color"
         >
-          Add Custom Category
-        </span>
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          style={{ border: "none", background: "none", color: "#A99F8B", cursor: "pointer", display: "flex" }}
-        >
-          <X size={15} strokeWidth={2} />
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Category name (e.g. Karaoke)"
-            disabled={mutation.isPending}
-            style={{
-              flex: 1,
-              border: "1px solid #E4DDCE",
-              borderRadius: "8px",
-              padding: "10px 12px",
-              fontFamily: "'Inter', sans-serif",
-              fontSize: "13.5px",
-              color: "#1F2E35",
-              boxSizing: "border-box",
-            }}
-          />
           <input
             type="color"
             value={color}
             onChange={(e) => setColor(e.target.value)}
-            disabled={mutation.isPending}
-            title="Choose category color"
+            aria-label="Select new category color"
             style={{
-              width: "42px",
-              height: "42px",
-              border: "1px solid #E4DDCE",
-              borderRadius: "8px",
-              padding: "2px",
-              background: "#FFFFFF",
+              opacity: 0,
+              width: "100%",
+              height: "100%",
               cursor: "pointer",
+              border: "none",
+              padding: 0,
+              margin: 0,
             }}
           />
-        </div>
-
-        {mutation.isError && (
-          <div
-            style={{
-              fontFamily: "'Inter', sans-serif",
-              fontSize: "12.5px",
-              color: "#B8462F",
-              marginBottom: "10px",
-            }}
-          >
-            {mutation.error.message}
-          </div>
-        )}
-
+        </label>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="New category name"
+          disabled={mutation.isPending}
+          style={{
+            flex: 1,
+            border: "1px solid var(--color-border)",
+            borderRadius: "8px",
+            padding: "8px 10px",
+            fontSize: "13px",
+            color: "var(--color-ink)",
+            background: "#FFFFFF",
+          }}
+        />
         <button
           type="submit"
-          disabled={mutation.isPending || !name.trim()}
+          disabled={!name.trim() || mutation.isPending}
           style={{
-            width: "100%",
-            background: mutation.isPending || !name.trim() ? "#E4DDCE" : "#1F2E35",
-            color: mutation.isPending || !name.trim() ? "#A99F8B" : "#FAF7F1",
             border: "none",
             borderRadius: "8px",
-            padding: "10px",
-            fontFamily: "'Inter', sans-serif",
+            padding: "8px 14px",
+            background: "var(--color-ink)",
+            color: "#FFFFFF",
+            fontSize: "13px",
             fontWeight: 500,
-            fontSize: "13.5px",
-            cursor: mutation.isPending || !name.trim() ? "not-allowed" : "pointer",
+            cursor: !name.trim() ? "not-allowed" : "pointer",
+            opacity: !name.trim() ? 0.5 : 1,
           }}
         >
-          {mutation.isPending ? "Creating..." : "Create Category"}
+          {mutation.isPending ? "Adding..." : "Add"}
         </button>
       </form>
+      {error && (
+        <div style={{ fontSize: "12px", color: "var(--color-rust)" }}>{error}</div>
+      )}
     </div>
   );
 }
