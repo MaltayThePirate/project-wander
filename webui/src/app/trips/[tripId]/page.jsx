@@ -9,6 +9,7 @@ import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
 
 import EditTripModal from "@/components/trip/EditTripModal";
+import InviteModal from "@/components/trip/InviteModal";
 import AccommodationModal from "@/components/trip/AccommodationModal";
 import FlightSummary from "@/components/trip/FlightSummary";
 import AccommodationSummary from "@/components/trip/AccommodationSummary";
@@ -21,6 +22,7 @@ export default function TripHomePage() {
   const [view, setView] = useState("list"); // "list" | "map"
   const [activeTab, setActiveTab] = useState("spots"); // "spots" | "flights" | "stays"
   const [showEditTripModal, setShowEditTripModal] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAccommodationModal, setShowAccommodationModal] = useState(false);
 
   // Quick-add Spot state
@@ -211,6 +213,23 @@ export default function TripHomePage() {
                   <Map size={15} strokeWidth={2} />
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(true)}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: "8px",
+                  border: "1px solid var(--color-border)",
+                  background: "#FFFFFF",
+                  color: "var(--color-ink)",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                Invite
+              </button>
             </div>
           </div>
 
@@ -240,6 +259,9 @@ export default function TripHomePage() {
 
         {showEditTripModal && (
           <EditTripModal trip={trip} onClose={() => setShowEditTripModal(false)} />
+        )}
+        {showInviteModal && (
+          <InviteModal trip={trip} onClose={() => setShowInviteModal(false)} />
         )}
 
         {showAccommodationModal && (
