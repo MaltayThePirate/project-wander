@@ -3,6 +3,7 @@ import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import QueryProvider from "@/components/providers/QueryProvider";
 import UserMenu from "@/components/layout/UserMenu";
+import SettingsMenu from "@/components/layout/SettingsMenu";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -36,7 +37,20 @@ export default async function RootLayout({ children }) {
         className={`${fraunces.variable} ${inter.variable} ${ibmPlexMono.variable}`}
       >
         <QueryProvider>
-          <UserMenu isLoggedIn={isLoggedIn} />
+          <div
+            style={{
+              position: "fixed",
+              top: "16px",
+              right: "20px",
+              zIndex: 50,
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            <UserMenu isLoggedIn={isLoggedIn} />
+            <SettingsMenu isLoggedIn={isLoggedIn} />
+          </div>
           {children}
         </QueryProvider>
       </body>

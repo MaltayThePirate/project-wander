@@ -10,6 +10,8 @@ Rails.application.routes.draw do
     skip: [:registrations, :passwords],   # sessions no longer skipped
     defaults: { format: :json }
 
+  get "users/me", to: "users#me"
+
   resources :trips, only: [ :index, :create, :show, :update ] do
     resources :spots, only: [ :index, :create, :update, :destroy ] do
       collection do
@@ -19,7 +21,7 @@ Rails.application.routes.draw do
         get :photo
       end
     end
-    resources :categories, only: [ :index, :create ]
+    resources :categories, only: [ :index, :create, :update, :destroy ]
     resources :flights, only: [ :index, :create, :update, :destroy ]
     resources :accommodations, only: [ :index, :create, :update, :destroy ]
     get "invite", to: "trip_invites#show"

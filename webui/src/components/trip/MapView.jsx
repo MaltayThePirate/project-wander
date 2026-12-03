@@ -6,6 +6,7 @@ import { Home, X, Plus, Check, MoreHorizontal, Trash2 } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/lib/api";
 import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
+import SpotPreviewModal from "@/components/trip/SpotPreviewModal";
 
 const STAMP_TILT = -1.5;
 
@@ -1275,7 +1276,9 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                     type="button"
                     onClick={() => {
                       setShowMoreMenu(false);
-                      deleteSpotMutation.mutate(selectedSpot.id);
+                      if (window.confirm("Are you sure you want to delete this?")) {
+                        deleteSpotMutation.mutate(selectedSpot.id);
+                      }
                     }}
                     style={{
                       display: "flex",
@@ -1468,7 +1471,11 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                           {" · "}
                           <button
                             type="button"
-                            onClick={() => deleteSpotMutation.mutate(selectedSpot.id)}
+                            onClick={() => {
+                              if (window.confirm("Are you sure you want to delete this?")) {
+                                deleteSpotMutation.mutate(selectedSpot.id);
+                              }
+                            }}
                             style={{
                               border: "none",
                               background: "none",
@@ -1517,198 +1524,26 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
 
       {/* Spot Preview Pop-up */}
       {previewSpot && (
-        <div
-          onClick={() => setPreviewSpot(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(31, 46, 53, 0.45)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "16px",
-            zIndex: 60,
+        <SpotPreviewModal
+          tripId={tripId}
+          previewSpot={previewSpot}
+          onClose={() => setPreviewSpot(null)}
+          onSpotCreated={(createdSpot) => {
+            setPreviewSpot(null);
+            setPreviewUrl("");
+            setPreviewCategoryIds([]);
+            setPreviewError(null);
+            setQuickAddUrl("");
+            setQuickAddError(null);
+            if (createdSpot?.id) {
+              setNewlyAddedSpotId(createdSpot.id);
+              setSelectedSpotId(createdSpot.id);
+              if (map && createdSpot.latitude && createdSpot.longitude) {
+                map.panTo({ lat: createdSpot.latitude, lng: createdSpot.longitude });
+              }
+            }
           }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#FFFFFF",
-              border: "1.5px solid var(--color-ink)",
-              borderRadius: "14px",
-              padding: "18px 20px",
-              width: "100%",
-              maxWidth: "460px",
-              boxShadow: "0 12px 32px rgba(31,46,53,0.22)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-            }}
-          >
-            {/* Top: pre-filled link input + Add button to reload preview */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!previewUrl.trim()) return;
-                setPreviewError(null);
-                quickAddMutation.mutate({ sourceUrl: previewUrl.trim(), fromModal: true });
-              }}
-              style={{ display: "flex", gap: "8px", alignItems: "center" }}
-            >
-              <input
-                value={previewUrl}
-                onChange={(e) => setPreviewUrl(e.target.value)}
-                placeholder="Paste a Google Maps link"
-                disabled={quickAddMutation.isPending}
-                style={{
-                  flex: 1,
-                  border: "1.5px solid var(--color-border)",
-                  borderRadius: "8px",
-                  padding: "7px 10px",
-                  fontFamily: "var(--font-inter), sans-serif",
-                  fontSize: "12.5px",
-                  color: "var(--color-ink)",
-                  background: "#FAF7F1",
-                }}
-              />
-              <button
-                type="submit"
-                disabled={quickAddMutation.isPending || !previewUrl.trim()}
-                style={{
-                  border: "1.5px solid var(--color-ink)",
-                  borderRadius: "8px",
-                  padding: "7px 14px",
-                  background: "var(--color-ink)",
-                  color: "#FFFFFF",
-                  fontSize: "12.5px",
-                  fontWeight: 600,
-                  cursor: quickAddMutation.isPending ? "wait" : "pointer",
-                }}
-              >
-                Add
-              </button>
-            </form>
-
-            {previewError && (
-              <div
-                style={{
-                  border: "1px solid var(--color-rust)",
-                  borderRadius: "8px",
-                  padding: "7px 10px",
-                  fontSize: "12px",
-                  color: "var(--color-rust)",
-                  background: "#FDF6F4",
-                }}
-              >
-                {previewError}
-              </div>
-            )}
-
-            {/* Previewed Spot Details */}
-            <div>
-              <div
-                style={{
-                  fontFamily: "var(--font-fraunces), Georgia, serif",
-                  fontSize: "18px",
-                  fontWeight: 600,
-                  color: "var(--color-ink)",
-                  marginBottom: "2px",
-                }}
-              >
-                {previewSpot.name}
-              </div>
-              {previewSpot.address && (
-                <div style={{ fontSize: "12.5px", color: "var(--color-muted)" }}>
-                  {previewSpot.address}
-                </div>
-              )}
-            </div>
-
-            {/* Category Selection */}
-            <div>
-              <div
-                style={{
-                  fontFamily: "var(--font-ibm-plex-mono), monospace",
-                  fontSize: "10.5px",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  color: "var(--color-muted)",
-                  marginBottom: "6px",
-                }}
-              >
-                Categories
-              </div>
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                {tripCategories.map((catObj) => {
-                  const selected = previewCategoryIds.includes(catObj.id);
-                  const color = catObj.color || "#2B6E6E";
-                  return (
-                    <button
-                      key={catObj.id}
-                      type="button"
-                      onClick={() =>
-                        setPreviewCategoryIds((prev) =>
-                          prev.includes(catObj.id)
-                            ? prev.filter((id) => id !== catObj.id)
-                            : [...prev, catObj.id]
-                        )
-                      }
-                      style={{
-                        border: `1.5px solid ${color}`,
-                        background: selected ? color : "#FFFFFF",
-                        color: selected ? "#FFFFFF" : color,
-                        borderRadius: "20px",
-                        padding: "4px 11px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {catObj.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Footer: Cancel + Save */}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
-              <button
-                type="button"
-                onClick={() => setPreviewSpot(null)}
-                style={{
-                  border: "1.5px solid var(--color-border)",
-                  borderRadius: "8px",
-                  padding: "7px 14px",
-                  background: "#FFFFFF",
-                  color: "var(--color-ink)",
-                  fontSize: "12.5px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => savePreviewSpotMutation.mutate()}
-                disabled={savePreviewSpotMutation.isPending}
-                style={{
-                  border: "1.5px solid var(--color-ink)",
-                  borderRadius: "8px",
-                  padding: "7px 16px",
-                  background: "var(--color-ink)",
-                  color: "#FFFFFF",
-                  fontSize: "12.5px",
-                  fontWeight: 600,
-                  cursor: savePreviewSpotMutation.isPending ? "wait" : "pointer",
-                }}
-              >
-                {savePreviewSpotMutation.isPending ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </div>
-        </div>
+        />
       )}
     </div>
   );
