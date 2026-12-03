@@ -9,6 +9,7 @@ import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
 
 import EditTripModal from "@/components/trip/EditTripModal";
+import InviteModal from "@/components/trip/InviteModal";
 import AccommodationModal from "@/components/trip/AccommodationModal";
 import FlightSummary from "@/components/trip/FlightSummary";
 import AccommodationSummary from "@/components/trip/AccommodationSummary";
@@ -21,6 +22,8 @@ export default function TripHomePage() {
   const [view, setView] = useState("list"); // "list" | "map"
   const [activeTab, setActiveTab] = useState("spots"); // "spots" | "flights" | "stays"
   const [showEditTripModal, setShowEditTripModal] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [hoveredMemberKey, setHoveredMemberKey] = useState(null);
   const [showAccommodationModal, setShowAccommodationModal] = useState(false);
 
   // Quick-add Spot state
@@ -211,35 +214,108 @@ export default function TripHomePage() {
                   <Map size={15} strokeWidth={2} />
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(true)}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: "8px",
+                  border: "1px solid var(--color-border)",
+                  background: "#FFFFFF",
+                  color: "var(--color-ink)",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                Invite
+              </button>
             </div>
           </div>
 
           {/* Member avatars */}
           <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-            {members.map((m, idx) => (
-              <span
-                key={m.id || idx}
-                title={m.name || "Member"}
-                style={{
-                  width: "22px",
-                  height: "22px",
-                  borderRadius: "50%",
-                  background: idx === 0 ? "var(--color-ink)" : "#999",
-                  color: "#FFFFFF",
-                  fontSize: "11px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {(m.name || "N").charAt(0).toUpperCase()}
-              </span>
-            ))}
+            {members.map((m, idx) => {
+              const memberKey = m.id || idx;
+              const isHovered = hoveredMemberKey === memberKey;
+              return (
+                <div
+                  key={memberKey}
+                  style={{ position: "relative", display: "inline-flex" }}
+                  onMouseEnter={() => setHoveredMemberKey(memberKey)}
+                  onMouseLeave={() => setHoveredMemberKey(null)}
+                >
+                  <span
+                    tabIndex={0}
+                    onFocus={() => setHoveredMemberKey(memberKey)}
+                    onBlur={() => setHoveredMemberKey(null)}
+                    style={{
+                      width: "22px",
+                      height: "22px",
+                      borderRadius: "50%",
+                      background: idx === 0 ? "var(--color-ink)" : "#999",
+                      color: "#FFFFFF",
+                      fontSize: "11px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "default",
+                    }}
+                  >
+                    {(m.name || "N").charAt(0).toUpperCase()}
+                  </span>
+                  {isHovered && (
+                    <div
+                      role="tooltip"
+                      style={{
+                        position: "absolute",
+                        top: "calc(100% + 6px)",
+                        right: 0,
+                        zIndex: 50,
+                        background: "#FFFFFF",
+                        border: "1px solid var(--color-border)",
+                        borderRadius: "8px",
+                        padding: "6px 10px",
+                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)",
+                        whiteSpace: "nowrap",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          color: "var(--color-ink)",
+                          lineHeight: 1.3,
+                        }}
+                      >
+                        {m.name || "Member"}
+                      </div>
+                      {m.email && (
+                        <div
+                          style={{
+                            fontSize: "11px",
+                            color: "var(--color-ink-muted)",
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {m.email}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {showEditTripModal && (
           <EditTripModal trip={trip} onClose={() => setShowEditTripModal(false)} />
+        )}
+        {showInviteModal && (
+          <InviteModal trip={trip} onClose={() => setShowInviteModal(false)} />
         )}
 
         {showAccommodationModal && (

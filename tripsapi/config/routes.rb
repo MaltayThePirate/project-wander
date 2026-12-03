@@ -22,10 +22,15 @@ Rails.application.routes.draw do
     resources :categories, only: [ :index, :create ]
     resources :flights, only: [ :index, :create, :update, :destroy ]
     resources :accommodations, only: [ :index, :create, :update, :destroy ]
+    get "invite", to: "trip_invites#show"
+    post "invite", to: "trip_invites#create"
     get "day-plans/:member_id", to: "day_plans#index", as: :trip_day_plans_index, constraints: { member_id: /\d+/ }
     get "day-plans/:member_id/:date", to: "day_plans#show", as: :trip_day_plan, constraints: { date: /\d{4}-\d{2}-\d{2}/ }
     put "day-plans/:member_id/:date", to: "day_plans#update", as: :update_trip_day_plan, constraints: { date: /\d{4}-\d{2}-\d{2}/ }
   end
+
+  get "invites/trips/:token", to: "invites/trips#show"
+  post "invites/trips/:token/accept", to: "invites/trips#accept"
 
   # Defines the root path route ("/")
   # root "posts#index"
