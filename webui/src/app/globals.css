@@ -16,6 +16,15 @@ body {
   margin: 0;
   padding: 0;
   background: var(--color-parchment);
+  font-family: var(--font-inter), sans-serif;
+  color: var(--color-ink);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 .eyebrow-label {
