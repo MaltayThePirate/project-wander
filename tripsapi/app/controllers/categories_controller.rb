@@ -19,6 +19,28 @@ class CategoriesController < ApplicationController
     render json: { error: "Trip not found" }, status: :not_found
   end
 
+  def update
+    trip = Trip.find(params[:trip_id])
+    category = trip.categories.find(params[:id])
+
+    if category.update(category_params)
+      render json: category_json(category)
+    else
+      render json: { errors: category.errors.full_messages }, status: :unprocessable_entity
+    end
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "Not found" }, status: :not_found
+  end
+
+  def destroy
+    trip = Trip.find(params[:trip_id])
+    category = trip.categories.find(params[:id])
+    category.destroy
+    head :no_content
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "Not found" }, status: :not_found
+  end
+
   private
 
   def category_params
