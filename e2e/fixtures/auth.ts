@@ -22,6 +22,40 @@ export async function seedData(payload: {
     start_date: string;
     end_date: string;
     member_emails?: string[];
+    spots?: Array<{
+      name: string;
+      member_email?: string;
+      lat?: number;
+      lng?: number;
+      category_names?: string[];
+      address?: string;
+    }>;
+    accommodations?: Array<{
+      name: string;
+      start_date: string;
+      end_date: string;
+      lat?: number;
+      lng?: number;
+      address?: string;
+    }>;
+  }>;
+  flights?: Array<{
+    trip_name: string;
+    user_email: string;
+    flight_number: string;
+    departure_airport: string;
+    arrival_airport: string;
+    departure_time: string;
+    arrival_time: string;
+  }>;
+  accommodations?: Array<{
+    trip_name: string;
+    name: string;
+    address?: string;
+    start_date: string;
+    end_date: string;
+    latitude?: number;
+    longitude?: number;
   }>;
 }) {
   const res = await fetch(`${API_URL}/test/seed`, {
