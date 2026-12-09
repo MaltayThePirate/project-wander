@@ -27,6 +27,41 @@ class TestControlController < ApplicationController
         user = User.find_by!(email: email)
         TripMembership.create!(trip: trip, user: user)
       end
+
+      Array(t[:spots]).each do |s|
+        user = User.find_by!(email: s[:member_email] || t[:member_emails]&.first)
+        lat = s[:lat] || 35.6762
+        lng = s[:lng] || 139.6503
+        spot = Spot.create!(
+          trip: trip,
+          user: user,
+          name: s[:name],
+          source_url: s[:source_url] || "https://maps.google.com/?q=#{lat},#{lng}&name=#{CGI.escape(s[:name])}",
+          source_provider: s[:source_provider] || "google",
+          location: "POINT(#{lng} #{lat})",
+          address: s[:address]
+        )
+        Array(s[:category_names]).each do |cat_name|
+          category = trip.categories.find_or_create_by!(name: cat_name) do |c|
+            c.color = "#2B6E6E"
+          end
+          spot.categories << category unless spot.categories.include?(category)
+        end
+      end
+
+      Array(t[:accommodations]).each do |a|
+        lat = a[:lat] || 35.6762
+        lng = a[:lng] || 139.6503
+        Accommodation.create!(
+          trip: trip,
+          name: a[:name],
+          start_date: a[:start_date],
+          end_date: a[:end_date],
+          original_address: a[:address] || "Tokyo, Japan",
+          location: "POINT(#{lng} #{lat})"
+        )
+      end
+
       trip
     end
 

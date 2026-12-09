@@ -1,0 +1,180 @@
+import { test, expect, seedData } from "../fixtures/auth";
+
+test.describe("Map View and Day Plan assignment", () => {
+  test("switches between List view and Map View on a Trip page", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Tokyo Adventure",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [{ name: "Senso-ji Temple", category_names: ["Culture"] }],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
+
+    // Switch to Map View
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByText("Jun 1")).toBeVisible();
+    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
+
+    // Switch back to List View
+    await page.getByRole("button", { name: "List view" }).click();
+    await expect(
+      page.getByPlaceholder("Paste a Google or Apple Maps link")
+    ).toBeVisible();
+  });
+
+  test("filters Spots by Category in Map View", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Kyoto Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            { name: "Fushimi Inari", category_names: ["Sightseeing"] },
+            { name: "Nishiki Market", category_names: ["Food"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    await expect(page.getByText("Fushimi Inari")).toBeVisible();
+    await expect(page.getByText("Nishiki Market")).toBeVisible();
+
+    // Filter by Food
+    await page.getByRole("button", { name: "Food", exact: true }).click();
+    await expect(page.getByText("Nishiki Market")).toBeVisible();
+    await expect(page.getByText("Fushimi Inari")).not.toBeVisible();
+
+    // Clear filter
+    await page.getByRole("button", { name: "Food", exact: true }).click();
+    await expect(page.getByText("Fushimi Inari")).toBeVisible();
+    await expect(page.getByText("Nishiki Market")).toBeVisible();
+  });
+
+  test("assigns and unassigns a Spot to a Day Plan across dates and persists across reloads", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Osaka Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [{ name: "Osaka Castle", category_names: ["Sightseeing"] }],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    // Select June 2 in the date strip
+    await page.getByRole("button", { name: /Jun 2/i }).click();
+
+    // Select the spot in the list
+    await page.getByText("Osaka Castle").first().click();
+
+    // Assign to day plan for Jun 2
+    const addButton = page.getByRole("button", { name: /Add to my plan for/i });
+    await expect(addButton).toBeVisible();
+    await addButton.click();
+
+    await expect(
+      page.getByRole("button", { name: /Remove from my plan for/i })
+    ).toBeVisible();
+
+    // Reload and verify persistence
+    await page.reload();
+    await page.getByRole("button", { name: "Map view" }).click();
+    await page.getByRole("button", { name: /Jun 2/i }).click();
+    await page.getByText("Osaka Castle").first().click();
+
+    const removeButton = page.getByRole("button", {
+      name: /Remove from my plan for/i,
+    });
+    await expect(removeButton).toBeVisible();
+
+    // Unassign from day plan
+    await removeButton.click();
+    await expect(
+      page.getByRole("button", { name: /Add to my plan for/i })
+    ).toBeVisible();
+
+    // Reload and verify unassignment persisted
+    await page.reload();
+    await page.getByRole("button", { name: "Map view" }).click();
+    await page.getByRole("button", { name: /Jun 2/i }).click();
+    await page.getByText("Osaka Castle").first().click();
+    await expect(
+      page.getByRole("button", { name: /Add to my plan for/i })
+    ).toBeVisible();
+  });
+
+  test("selects an active Accommodation in Map View when multiple Accommodations overlap on a date", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Tokyo Stays",
+          start_date: "2026-06-01",
+          end_date: "2026-06-05",
+          member_emails: [authedMember.email],
+          accommodations: [
+            {
+              name: "Shinjuku Hotel",
+              start_date: "2026-06-01",
+              end_date: "2026-06-03",
+            },
+            {
+              name: "Shibuya Ryokan",
+              start_date: "2026-06-02",
+              end_date: "2026-06-04",
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    // Select Jun 2 where both accommodations overlap
+    await page.getByRole("button", { name: /Jun 2/i }).click();
+
+    await expect(
+      page.getByText(/2 stays overlap\. Choose the active one:/i)
+    ).toBeVisible();
+
+    const ryokanBtn = page.getByRole("button", { name: /Shibuya Ryokan/i });
+    await expect(ryokanBtn).toBeVisible();
+    await ryokanBtn.click();
+
+    // Verify Shibuya Ryokan button is now active (font-weight 600 / selected border)
+    await expect(ryokanBtn).toHaveCSS("font-weight", "600");
+  });
+});
