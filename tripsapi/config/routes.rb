@@ -36,4 +36,10 @@ Rails.application.routes.draw do
 
   # Defines the root path route ("/")
   # root "posts#index"
+
+  if Rails.env.test?
+    post "test/reset", to: "test_control#reset"
+    post "test/seed", to: "test_control#seed"
+    post "test/auth/token", to: "test_control#auth_token"
+  end
 end
