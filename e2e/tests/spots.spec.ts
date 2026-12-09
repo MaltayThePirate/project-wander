@@ -5,22 +5,26 @@ const VALID_MAPS_URL =
 const SECOND_MAPS_URL =
   "https://www.google.com/maps/place/Tokyo+Tower/@35.6585805,139.7454329,17z";
 
+async function seedTokyoTrip(memberEmail: string) {
+  const seeded = await seedData({
+    trips: [
+      {
+        name: "Tokyo Adventure",
+        start_date: "2026-10-01",
+        end_date: "2026-10-10",
+        member_emails: [memberEmail],
+      },
+    ],
+  });
+  return seeded.trips[0].id;
+}
+
 test.describe("Spots and Categories", () => {
   test("quick-adding a valid Maps link opens preview, saves Spot with categories and note, and persists across reloads", async ({
     page,
     authedMember,
   }) => {
-    const seeded = await seedData({
-      trips: [
-        {
-          name: "Tokyo Adventure",
-          start_date: "2026-10-01",
-          end_date: "2026-10-10",
-          member_emails: [authedMember.email],
-        },
-      ],
-    });
-    const tripId = seeded.trips[0].id;
+    const tripId = await seedTokyoTrip(authedMember.email);
 
     await page.goto(`/trips/${tripId}`);
 
@@ -56,17 +60,7 @@ test.describe("Spots and Categories", () => {
     page,
     authedMember,
   }) => {
-    const seeded = await seedData({
-      trips: [
-        {
-          name: "Tokyo Adventure",
-          start_date: "2026-10-01",
-          end_date: "2026-10-10",
-          member_emails: [authedMember.email],
-        },
-      ],
-    });
-    const tripId = seeded.trips[0].id;
+    const tripId = await seedTokyoTrip(authedMember.email);
 
     await page.goto(`/trips/${tripId}`);
 
@@ -84,17 +78,7 @@ test.describe("Spots and Categories", () => {
     page,
     authedMember,
   }) => {
-    const seeded = await seedData({
-      trips: [
-        {
-          name: "Tokyo Adventure",
-          start_date: "2026-10-01",
-          end_date: "2026-10-10",
-          member_emails: [authedMember.email],
-        },
-      ],
-    });
-    const tripId = seeded.trips[0].id;
+    const tripId = await seedTokyoTrip(authedMember.email);
 
     await page.goto(`/trips/${tripId}`);
 
@@ -124,6 +108,14 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Sightseeing").first()).toBeVisible();
     await expect(page.getByText("Food").first()).toBeVisible();
 
+    // Remove a category ("Food") from the Spot card and verify persistence
+    await page.getByRole("button", { name: /add category|\+/i }).first().click();
+    await page.getByRole("button", { name: "Food" }).last().click();
+
+    await page.reload();
+    await expect(page.getByText("Sightseeing").first()).toBeVisible();
+    await expect(page.locator("span", { hasText: /^Food$/ })).toHaveCount(0);
+
     // Delete the Spot
     await page.getByRole("button", { name: /delete/i }).first().click();
     await expect(page.getByText("Tokyo Tower")).not.toBeVisible();
@@ -133,17 +125,7 @@ test.describe("Spots and Categories", () => {
     page,
     authedMember,
   }) => {
-    const seeded = await seedData({
-      trips: [
-        {
-          name: "Tokyo Adventure",
-          start_date: "2026-10-01",
-          end_date: "2026-10-10",
-          member_emails: [authedMember.email],
-        },
-      ],
-    });
-    const tripId = seeded.trips[0].id;
+    const tripId = await seedTokyoTrip(authedMember.email);
 
     await page.goto(`/trips/${tripId}`);
 
@@ -154,11 +136,17 @@ test.describe("Spots and Categories", () => {
     // Open Category management modal/form
     await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
 
-    // Create custom category
+    // Create custom category with a custom color
     const nameInput = page.getByPlaceholder(/category name/i);
     await nameInput.fill("Karaoke");
+    await page.getByTitle("Choose category color").fill("#ff5733");
     await page.getByRole("button", { name: /add|create/i }).last().click();
     await expect(page.getByText("Karaoke")).toBeVisible();
+
+    // Reload and verify custom category persists
+    await page.reload();
+    await expect(page.getByText("Karaoke")).toBeVisible();
+    await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
 
     // Delete custom category
     const karaokeRow = page.locator("div", { hasText: "Karaoke" }).last();

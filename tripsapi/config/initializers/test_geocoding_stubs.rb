@@ -4,6 +4,9 @@ if Rails.env.test?
   require "base64"
   require "net/http"
 
+  DEFAULT_LAT = 35.6762
+  DEFAULT_LNG = 139.6503
+
   Rails.application.config.to_prepare do
     Geocoding::GoogleMaps.class_eval do
       def self.geocode(url)
@@ -41,8 +44,8 @@ if Rails.env.test?
         Geocoding::Result.new(
           name: address_str,
           address: address_str,
-          latitude: 35.6762,
-          longitude: 139.6503,
+          latitude: DEFAULT_LAT,
+          longitude: DEFAULT_LNG,
           photo_reference: nil
         )
       end
@@ -60,8 +63,8 @@ if Rails.env.test?
         Geocoding::Result.new(
           name: name,
           address: "#{name}, Tokyo, Japan",
-          latitude: 35.6762,
-          longitude: 139.6503,
+          latitude: DEFAULT_LAT,
+          longitude: DEFAULT_LNG,
           photo_reference: nil
         )
       rescue URI::InvalidURIError

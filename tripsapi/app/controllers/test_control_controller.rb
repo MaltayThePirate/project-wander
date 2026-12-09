@@ -1,6 +1,9 @@
 class TestControlController < ApplicationController
   skip_before_action :authenticate_user!, raise: false
 
+  DEFAULT_LAT = 35.6762
+  DEFAULT_LNG = 139.6503
+
   def reset
     conn = ActiveRecord::Base.connection
     excluded = %w[schema_migrations ar_internal_metadata spatial_ref_sys]
@@ -30,8 +33,8 @@ class TestControlController < ApplicationController
 
       Array(t[:spots]).each do |s|
         user = User.find_by!(email: s[:member_email] || t[:member_emails]&.first)
-        lat = s[:lat] || 35.6762
-        lng = s[:lng] || 139.6503
+        lat = s[:lat] || DEFAULT_LAT
+        lng = s[:lng] || DEFAULT_LNG
         spot = Spot.create!(
           trip: trip,
           user: user,
@@ -50,16 +53,7 @@ class TestControlController < ApplicationController
       end
 
       Array(t[:accommodations]).each do |a|
-        lat = a[:lat] || 35.6762
-        lng = a[:lng] || 139.6503
-        Accommodation.create!(
-          trip: trip,
-          name: a[:name],
-          start_date: a[:start_date],
-          end_date: a[:end_date],
-          original_address: a[:address] || "Tokyo, Japan",
-          location: "POINT(#{lng} #{lat})"
-        )
+        create_accommodation!(trip, a)
       end
 
       trip
@@ -81,15 +75,7 @@ class TestControlController < ApplicationController
 
     accommodations = Array(params[:accommodations]).map do |a|
       trip = Trip.find_by!(name: a[:trip_name])
-      Accommodation.create!(
-        trip: trip,
-        name: a[:name],
-        address: a[:address],
-        start_date: a[:start_date],
-        end_date: a[:end_date],
-        latitude: a[:latitude] || 35.6762,
-        longitude: a[:longitude] || 139.6503
-      )
+      create_accommodation!(trip, a)
     end
 
     render json: {
@@ -104,5 +90,20 @@ class TestControlController < ApplicationController
     user = User.find_by!(email: params.require(:email))
     token, = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
     render json: { token: token }, status: :ok
+  end
+
+  private
+
+  def create_accommodation!(trip, a)
+    lat = a[:lat] || a[:latitude] || DEFAULT_LAT
+    lng = a[:lng] || a[:longitude] || DEFAULT_LNG
+    Accommodation.create!(
+      trip: trip,
+      name: a[:name],
+      start_date: a[:start_date],
+      end_date: a[:end_date],
+      original_address: a[:address] || "Tokyo, Japan",
+      location: "POINT(#{lng} #{lat})"
+    )
   end
 end
