@@ -305,7 +305,6 @@ export default function TripHomePage() {
               <DayPlanTab
                 trip={trip}
                 memberId={members[0]?.id || 1}
-                onAddSpot={() => setActiveTab("spots")}
               />
             ) : activeTab === "flights" ? (
               <FlightSummary trip={trip} />
