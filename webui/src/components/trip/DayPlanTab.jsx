@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Calendar, Plus } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Calendar, Plus, X, Check } from "lucide-react";
+import { apiGet, apiPut } from "@/lib/api";
 
-export default function DayPlanTab({ trip, memberId, onAddSpot }) {
+export default function DayPlanTab({ trip, memberId }) {
+  const queryClient = useQueryClient();
   const [selectedDateIdx, setSelectedDateIdx] = useState(0);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(null);
 
   const tripDatesInfo = useMemo(() => {
     if (!trip?.start_date || !trip?.end_date) return null;
@@ -40,6 +43,23 @@ export default function DayPlanTab({ trip, memberId, onAddSpot }) {
     enabled: Boolean(trip?.id && memberId && selectedRawDate),
   });
 
+  const categoriesQuery = useQuery({
+    queryKey: ["trip", trip?.id, "categories"],
+    queryFn: () => apiGet(`/trips/${trip.id}/categories`),
+    enabled: Boolean(trip?.id),
+  });
+
+  const updateDayPlanMutation = useMutation({
+    mutationFn: (nextSpots) =>
+      apiPut(`/trips/${trip.id}/day-plans/${memberId}/${selectedRawDate}`, {
+        spots: nextSpots.map((s, idx) => ({ spot_id: s.id, rank: idx })),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "day-plans", memberId] });
+      queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "day-plan"] });
+    },
+  });
+
   if (!tripDatesInfo || rawDates.length === 0) {
     return (
       <div
@@ -56,6 +76,22 @@ export default function DayPlanTab({ trip, memberId, onAddSpot }) {
   }
 
   const plannedSpots = dayPlanQuery.data?.spots || [];
+  const plannedSpotIds = new Set(plannedSpots.map((s) => s.id));
+  const categories = categoriesQuery.data || [];
+  const masterSpots = trip?.spots || [];
+  const filteredMasterSpots = selectedCategoryId
+    ? masterSpots.filter((s) => (s.categories || []).some((c) => c.id === selectedCategoryId))
+    : masterSpots;
+
+  const handleAddSpotToPlan = (spot) => {
+    if (plannedSpotIds.has(spot.id) || updateDayPlanMutation.isPending) return;
+    updateDayPlanMutation.mutate([...plannedSpots, spot]);
+  };
+
+  const handleRemoveSpotFromPlan = (spotId) => {
+    if (updateDayPlanMutation.isPending) return;
+    updateDayPlanMutation.mutate(plannedSpots.filter((s) => s.id !== spotId));
+  };
 
   return (
     <div>
@@ -130,7 +166,7 @@ export default function DayPlanTab({ trip, memberId, onAddSpot }) {
           </div>
           <button
             type="button"
-            onClick={onAddSpot}
+            onClick={() => setIsPickerOpen(true)}
             style={{
               marginTop: "4px",
               display: "inline-flex",
@@ -152,55 +188,326 @@ export default function DayPlanTab({ trip, memberId, onAddSpot }) {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {plannedSpots.map((spot, idx) => (
-            <div
-              key={spot.id}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: "4px",
+            }}
+          >
+            <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--color-ink)" }}>
+              {selectedFormattedDate} ({plannedSpots.length}{" "}
+              {plannedSpots.length === 1 ? "spot" : "spots"})
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsPickerOpen((prev) => !prev)}
               style={{
-                border: "1px solid var(--color-border)",
-                borderRadius: "10px",
-                padding: "12px 16px",
-                display: "flex",
+                display: "inline-flex",
                 alignItems: "center",
-                gap: "12px",
+                gap: "6px",
+                padding: "6px 12px",
+                borderRadius: "8px",
+                border: "none",
+                background: "var(--color-ink)",
+                color: "#fff",
+                fontSize: "13px",
+                fontWeight: 500,
+                cursor: "pointer",
               }}
             >
-              <span
+              <Plus size={14} />
+              Add Spot
+            </button>
+          </div>
+
+          {plannedSpots.map((spot, idx) => {
+            const spotCategories = spot.categories || [];
+            return (
+              <div
+                key={spot.id}
                 style={{
-                  width: "24px",
-                  height: "24px",
-                  borderRadius: "999px",
-                  background: "var(--color-ink)",
-                  color: "#fff",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  display: "inline-flex",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "10px",
+                  padding: "10px 14px",
+                  display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
+                  gap: "12px",
                 }}
               >
-                {idx + 1}
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--color-ink)" }}>
-                  {spot.name}
-                </div>
-                {spot.address && (
+                <span
+                  style={{
+                    width: "24px",
+                    height: "24px",
+                    borderRadius: "999px",
+                    background: "var(--color-ink)",
+                    color: "#fff",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  {idx + 1}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
-                      fontSize: "12px",
-                      color: "var(--color-muted)",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "wrap",
                     }}
                   >
-                    {spot.address}
+                    <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--color-ink)" }}>
+                      {spot.name}
+                    </span>
+                    {spotCategories.map((cat) => (
+                      <span
+                        key={cat.id}
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 500,
+                          padding: "2px 8px",
+                          borderRadius: "999px",
+                          background: cat.color ? `${cat.color}20` : "var(--color-surface-muted, #f3f4f6)",
+                          color: cat.color || "var(--color-ink)",
+                          border: `1px solid ${cat.color ? `${cat.color}40` : "var(--color-border)"}`,
+                        }}
+                      >
+                        {cat.name}
+                      </span>
+                    ))}
                   </div>
-                )}
+                  {spot.note && (
+                    <div
+                      style={{
+                        fontSize: "12px",
+                        color: "var(--color-muted)",
+                        fontStyle: "italic",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        marginTop: "2px",
+                      }}
+                    >
+                      {spot.note}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSpotFromPlan(spot.id)}
+                  disabled={updateDayPlanMutation.isPending}
+                  aria-label={`Remove ${spot.name} from day plan`}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "var(--color-muted)",
+                    cursor: "pointer",
+                    padding: "4px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: "6px",
+                    flexShrink: 0,
+                  }}
+                >
+                  <X size={16} />
+                </button>
               </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Lightweight Spot Picker */}
+      {isPickerOpen && (
+        <div
+          style={{
+            marginTop: "16px",
+            border: "1px solid var(--color-border)",
+            borderRadius: "12px",
+            padding: "16px",
+            background: "var(--color-surface, #fff)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: "12px",
+            }}
+          >
+            <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--color-ink)" }}>
+              Add Spot to {selectedFormattedDate}
             </div>
-          ))}
+            <button
+              type="button"
+              onClick={() => setIsPickerOpen(false)}
+              aria-label="Close spot picker"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "var(--color-muted)",
+                cursor: "pointer",
+                padding: "4px",
+                display: "inline-flex",
+                alignItems: "center",
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          {/* Category Filter Pills */}
+          {categories.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                gap: "6px",
+                flexWrap: "wrap",
+                marginBottom: "12px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryId(null)}
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: "999px",
+                  border:
+                    selectedCategoryId === null
+                      ? "1.5px solid var(--color-ink)"
+                      : "1px solid var(--color-border)",
+                  background: selectedCategoryId === null ? "var(--color-ink)" : "transparent",
+                  color: selectedCategoryId === null ? "#fff" : "var(--color-ink)",
+                  fontSize: "12px",
+                  fontWeight: selectedCategoryId === null ? 600 : 400,
+                  cursor: "pointer",
+                }}
+              >
+                All
+              </button>
+              {categories.map((cat) => {
+                const isSelected = selectedCategoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategoryId(cat.id)}
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: "999px",
+                      border: isSelected
+                        ? "1.5px solid var(--color-ink)"
+                        : "1px solid var(--color-border)",
+                      background: isSelected ? "var(--color-ink)" : "transparent",
+                      color: isSelected ? "#fff" : "var(--color-ink)",
+                      fontSize: "12px",
+                      fontWeight: isSelected ? 600 : 400,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Master List Spots */}
+          {filteredMasterSpots.length === 0 ? (
+            <div
+              style={{
+                padding: "20px",
+                textAlign: "center",
+                fontSize: "13px",
+                color: "var(--color-muted)",
+              }}
+            >
+              No spots match this filter.
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+                maxHeight: "260px",
+                overflowY: "auto",
+              }}
+            >
+              {filteredMasterSpots.map((spot) => {
+                const isAlreadyAdded = plannedSpotIds.has(spot.id);
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    disabled={isAlreadyAdded || updateDayPlanMutation.isPending}
+                    onClick={() => handleAddSpotToPlan(spot)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "10px",
+                      padding: "8px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--color-border)",
+                      background: isAlreadyAdded ? "var(--color-surface-muted, #f9fafb)" : "transparent",
+                      color: isAlreadyAdded ? "var(--color-muted)" : "var(--color-ink)",
+                      cursor: isAlreadyAdded ? "default" : "pointer",
+                      textAlign: "left",
+                      width: "100%",
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: "13px", fontWeight: 500 }}>{spot.name}</div>
+                      {(spot.categories || []).length > 0 && (
+                        <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", marginTop: "2px" }}>
+                          {spot.categories.map((cat) => (
+                            <span
+                              key={cat.id}
+                              style={{
+                                fontSize: "10px",
+                                padding: "1px 6px",
+                                borderRadius: "999px",
+                                background: "var(--color-surface-muted, #f3f4f6)",
+                                color: "var(--color-muted)",
+                              }}
+                            >
+                              {cat.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {isAlreadyAdded ? (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          fontSize: "12px",
+                          color: "var(--color-muted)",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Check size={13} />
+                        Added
+                      </span>
+                    ) : (
+                      <Plus size={15} style={{ flexShrink: 0 }} />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
