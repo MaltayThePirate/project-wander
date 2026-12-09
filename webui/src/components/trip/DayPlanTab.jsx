@@ -14,6 +14,7 @@ export default function DayPlanTab({ trip, spots = [], memberId }) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [draggedIdx, setDraggedIdx] = useState(null);
   const [dragOverIdx, setDragOverIdx] = useState(null);
+  const [dragPreviewSpots, setDragPreviewSpots] = useState(null);
 
   const tripDatesInfo = useMemo(() => {
     if (!trip?.start_date || !trip?.end_date) return null;
@@ -322,42 +323,49 @@ export default function DayPlanTab({ trip, spots = [], memberId }) {
             </button>
           </div>
 
-          {plannedSpots.map((spot, idx) => {
+          {(dragPreviewSpots ?? plannedSpots).map((spot, idx, list) => {
             const spotCategories = spot.categories || [];
             const isFirst = idx === 0;
-            const isLast = idx === plannedSpots.length - 1;
-            const isDragTarget = dragOverIdx === idx && draggedIdx !== idx;
+            const isLast = idx === list.length - 1;
+            const isDragging = draggedIdx === idx;
             return (
               <div
                 key={spot.id}
                 draggable
                 onDragStart={(e) => {
                   setDraggedIdx(idx);
+                  setDragPreviewSpots(plannedSpots);
                   e.dataTransfer.effectAllowed = "move";
                   e.dataTransfer.setData("text/plain", String(idx));
                 }}
                 onDragOver={(e) => {
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "move";
+                  if (draggedIdx !== null && draggedIdx !== idx) {
+                    setDragPreviewSpots((prev) => reorderSpots(prev ?? plannedSpots, draggedIdx, idx));
+                    setDraggedIdx(idx);
+                  }
                   if (dragOverIdx !== idx) {
                     setDragOverIdx(idx);
                   }
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  const fromIdx = draggedIdx !== null ? draggedIdx : Number(e.dataTransfer.getData("text/plain"));
+                  const nextSpots = dragPreviewSpots;
                   setDraggedIdx(null);
                   setDragOverIdx(null);
-                  if (!Number.isNaN(fromIdx) && fromIdx !== idx) {
-                    updateDayPlanMutation.mutate(reorderSpots(plannedSpots, fromIdx, idx));
+                  setDragPreviewSpots(null);
+                  if (nextSpots && nextSpots.some((s, i) => s.id !== plannedSpots[i]?.id)) {
+                    updateDayPlanMutation.mutate(nextSpots);
                   }
                 }}
                 onDragEnd={() => {
                   setDraggedIdx(null);
                   setDragOverIdx(null);
+                  setDragPreviewSpots(null);
                 }}
                 style={{
-                  border: isDragTarget
+                  border: isDragging
                     ? "1px solid var(--color-ink)"
                     : "1px solid var(--color-border)",
                   borderRadius: "10px",
@@ -365,8 +373,9 @@ export default function DayPlanTab({ trip, spots = [], memberId }) {
                   display: "flex",
                   alignItems: "center",
                   gap: "12px",
-                  opacity: draggedIdx === idx ? 0.5 : 1,
-                  background: isDragTarget ? "var(--color-surface-muted, #f9fafb)" : "transparent",
+                  opacity: isDragging ? 0.5 : 1,
+                  background: isDragging ? "var(--color-surface-muted, #f9fafb)" : "transparent",
+                  transition: "transform 150ms ease, opacity 150ms ease, border-color 150ms ease",
                 }}
               >
                 <span
