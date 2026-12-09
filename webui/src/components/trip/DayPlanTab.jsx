@@ -2,8 +2,9 @@
 
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Plus, X, Check } from "lucide-react";
+import { Calendar, Plus, X, Check, Bed, Plane } from "lucide-react";
 import { apiGet, apiPut } from "@/lib/api";
+import { getDayContext } from "@/lib/dayContext";
 
 export default function DayPlanTab({ trip, memberId }) {
   const queryClient = useQueryClient();
@@ -60,6 +61,27 @@ export default function DayPlanTab({ trip, memberId }) {
     },
   });
 
+  const accommodationsQuery = useQuery({
+    queryKey: ["trip", trip?.id, "accommodations"],
+    queryFn: () => apiGet(`/trips/${trip.id}/accommodations`),
+    enabled: Boolean(trip?.id),
+  });
+
+  const flightQuery = useQuery({
+    queryKey: ["trip", trip?.id, "flights"],
+    queryFn: () => apiGet(`/trips/${trip.id}/flights`),
+    enabled: Boolean(trip?.id),
+  });
+
+  const { accommodations: dayAccommodations, flights: dayFlights } = useMemo(
+    () =>
+      getDayContext({
+        date: selectedRawDate,
+        accommodations: accommodationsQuery.data ?? [],
+        flights: Array.isArray(flightQuery.data) ? flightQuery.data : [],
+      }),
+    [selectedRawDate, accommodationsQuery.data, flightQuery.data]
+  );
   if (!tripDatesInfo || rawDates.length === 0) {
     return (
       <div
@@ -131,6 +153,66 @@ export default function DayPlanTab({ trip, memberId }) {
           );
         })}
       </div>
+
+      {/* Context Strip: Accommodations & Flights */}
+      {(dayAccommodations.length > 0 || dayFlights.length > 0) && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px",
+            marginBottom: "16px",
+          }}
+        >
+          {dayAccommodations.map((acc) => (
+            <span
+              key={`acc-${acc.id}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "4px 10px",
+                borderRadius: "999px",
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface, rgba(0, 0, 0, 0.03))",
+                color: "var(--color-muted)",
+                fontSize: "12px",
+                fontWeight: 500,
+              }}
+            >
+              <Bed size={13} />
+              <span>{acc.name}</span>
+            </span>
+          ))}
+          {dayFlights.map((flight) => {
+            const route =
+              flight.departure_airport && flight.arrival_airport
+                ? `${flight.departure_airport} → ${flight.arrival_airport}`
+                : null;
+            const label = [flight.flight_number, route].filter(Boolean).join(" · ") || "Flight";
+            return (
+              <span
+                key={`flight-${flight.id}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "4px 10px",
+                  borderRadius: "999px",
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-surface, rgba(0, 0, 0, 0.03))",
+                  color: "var(--color-muted)",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                }}
+              >
+                <Plane size={13} />
+                <span>{label}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* Day Plan Content */}
       {dayPlanQuery.isLoading ? (
