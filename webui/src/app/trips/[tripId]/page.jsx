@@ -14,6 +14,7 @@ import SpotPreviewModal from "@/components/trip/SpotPreviewModal";
 import AccommodationModal from "@/components/trip/AccommodationModal";
 import FlightSummary from "@/components/trip/FlightSummary";
 import AccommodationSummary from "@/components/trip/AccommodationSummary";
+import DayPlanTab from "@/components/trip/DayPlanTab";
 import SpotCard from "@/components/trip/SpotCard";
 
 export default function TripHomePage() {
@@ -21,7 +22,7 @@ export default function TripHomePage() {
   const tripId = params?.tripId;
 
   const [view, setView] = useState("list"); // "list" | "map"
-  const [activeTab, setActiveTab] = useState("spots"); // "spots" | "flights" | "stays"
+  const [activeTab, setActiveTab] = useState("spots"); // "spots" | "day-plan" | "flights" | "stays"
   const [showEditTripModal, setShowEditTripModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [hoveredMemberKey, setHoveredMemberKey] = useState(null);
@@ -254,7 +255,7 @@ export default function TripHomePage() {
           </div>
         ) : (
           <>
-            {/* 3-Tab Bar */}
+            {/* 4-Tab Bar */}
             <div
               style={{
                 display: "flex",
@@ -265,6 +266,7 @@ export default function TripHomePage() {
             >
               {[
                 { key: "spots", label: "Spots", count: spots.length },
+                { key: "day-plan", label: "Day Plan" },
                 { key: "flights", label: "Flights", count: flightsCount },
                 { key: "stays", label: "Stays", count: accommodations.length },
               ].map((tab) => {
@@ -285,16 +287,27 @@ export default function TripHomePage() {
                       cursor: "pointer",
                     }}
                   >
-                    {tab.label}{" "}
-                    <span style={{ color: "var(--color-muted)", fontWeight: 400 }}>
-                      {tab.count}
-                    </span>
+                    {tab.label}
+                    {tab.count !== undefined && (
+                      <>
+                        {" "}
+                        <span style={{ color: "var(--color-muted)", fontWeight: 400 }}>
+                          {tab.count}
+                        </span>
+                      </>
+                    )}
                   </button>
                 );
               })}
             </div>
 
-            {activeTab === "flights" ? (
+            {activeTab === "day-plan" ? (
+              <DayPlanTab
+                trip={trip}
+                spots={spots}
+                memberId={members[0]?.id || 1}
+              />
+            ) : activeTab === "flights" ? (
               <FlightSummary trip={trip} />
             ) : activeTab === "stays" ? (
               <AccommodationSummary
