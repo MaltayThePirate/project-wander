@@ -23,6 +23,24 @@ export async function seedData(payload: {
     end_date: string;
     member_emails?: string[];
   }>;
+  flights?: Array<{
+    trip_name: string;
+    user_email: string;
+    flight_number: string;
+    departure_airport: string;
+    arrival_airport: string;
+    departure_time: string;
+    arrival_time: string;
+  }>;
+  accommodations?: Array<{
+    trip_name: string;
+    name: string;
+    address?: string;
+    start_date: string;
+    end_date: string;
+    latitude?: number;
+    longitude?: number;
+  }>;
 }) {
   const res = await fetch(`${API_URL}/test/seed`, {
     method: "POST",
