@@ -304,6 +304,7 @@ export default function TripHomePage() {
             {activeTab === "day-plan" ? (
               <DayPlanTab
                 trip={trip}
+                spots={spots}
                 memberId={members[0]?.id || 1}
               />
             ) : activeTab === "flights" ? (

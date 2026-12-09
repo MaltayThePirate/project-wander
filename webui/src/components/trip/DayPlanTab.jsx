@@ -7,7 +7,7 @@ import { apiGet, apiPut } from "@/lib/api";
 import { getDayContext } from "@/lib/dayContext";
 import { reorderSpots, moveSpot } from "@/lib/dayPlanReorder";
 
-export default function DayPlanTab({ trip, memberId }) {
+export default function DayPlanTab({ trip, spots = [], memberId }) {
   const queryClient = useQueryClient();
   const [selectedDateIdx, setSelectedDateIdx] = useState(0);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -118,7 +118,7 @@ export default function DayPlanTab({ trip, memberId }) {
   const plannedSpots = dayPlanQuery.data?.spots || [];
   const plannedSpotIds = new Set(plannedSpots.map((s) => s.id));
   const categories = categoriesQuery.data || [];
-  const masterSpots = trip?.spots || [];
+  const masterSpots = spots;
   const filteredMasterSpots = selectedCategoryId
     ? masterSpots.filter((s) => (s.categories || []).some((c) => c.id === selectedCategoryId))
     : masterSpots;
