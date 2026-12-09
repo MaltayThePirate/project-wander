@@ -2,15 +2,18 @@
 
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Plus, X, Check, Bed, Plane } from "lucide-react";
+import { Calendar, Plus, X, Check, Bed, Plane, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { apiGet, apiPut } from "@/lib/api";
 import { getDayContext } from "@/lib/dayContext";
+import { reorderSpots, moveSpot } from "@/lib/dayPlanReorder";
 
 export default function DayPlanTab({ trip, memberId }) {
   const queryClient = useQueryClient();
   const [selectedDateIdx, setSelectedDateIdx] = useState(0);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [draggedIdx, setDraggedIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   const tripDatesInfo = useMemo(() => {
     if (!trip?.start_date || !trip?.end_date) return null;
@@ -55,7 +58,22 @@ export default function DayPlanTab({ trip, memberId }) {
       apiPut(`/trips/${trip.id}/day-plans/${memberId}/${selectedRawDate}`, {
         spots: nextSpots.map((s, idx) => ({ spot_id: s.id, rank: idx })),
       }),
-    onSuccess: () => {
+    onMutate: async (nextSpots) => {
+      const queryKey = ["trip", trip?.id, "day-plan", memberId, selectedRawDate];
+      await queryClient.cancelQueries({ queryKey });
+      const previousDayPlan = queryClient.getQueryData(queryKey);
+      queryClient.setQueryData(queryKey, (old) => ({
+        ...(old || {}),
+        spots: nextSpots,
+      }));
+      return { previousDayPlan, queryKey };
+    },
+    onError: (_err, _nextSpots, context) => {
+      if (context?.queryKey) {
+        queryClient.setQueryData(context.queryKey, context.previousDayPlan);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "day-plans", memberId] });
       queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "day-plan"] });
     },
@@ -306,18 +324,64 @@ export default function DayPlanTab({ trip, memberId }) {
 
           {plannedSpots.map((spot, idx) => {
             const spotCategories = spot.categories || [];
+            const isFirst = idx === 0;
+            const isLast = idx === plannedSpots.length - 1;
+            const isDragTarget = dragOverIdx === idx && draggedIdx !== idx;
             return (
               <div
                 key={spot.id}
+                draggable
+                onDragStart={(e) => {
+                  setDraggedIdx(idx);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", String(idx));
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverIdx !== idx) {
+                    setDragOverIdx(idx);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const fromIdx = draggedIdx !== null ? draggedIdx : Number(e.dataTransfer.getData("text/plain"));
+                  setDraggedIdx(null);
+                  setDragOverIdx(null);
+                  if (!Number.isNaN(fromIdx) && fromIdx !== idx) {
+                    updateDayPlanMutation.mutate(reorderSpots(plannedSpots, fromIdx, idx));
+                  }
+                }}
+                onDragEnd={() => {
+                  setDraggedIdx(null);
+                  setDragOverIdx(null);
+                }}
                 style={{
-                  border: "1px solid var(--color-border)",
+                  border: isDragTarget
+                    ? "1px solid var(--color-ink)"
+                    : "1px solid var(--color-border)",
                   borderRadius: "10px",
                   padding: "10px 14px",
                   display: "flex",
                   alignItems: "center",
                   gap: "12px",
+                  opacity: draggedIdx === idx ? 0.5 : 1,
+                  background: isDragTarget ? "var(--color-surface-muted, #f9fafb)" : "transparent",
                 }}
               >
+                <span
+                  aria-hidden="true"
+                  title="Drag to reorder"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    color: "var(--color-muted)",
+                    cursor: "grab",
+                    flexShrink: 0,
+                  }}
+                >
+                  <GripVertical size={16} />
+                </span>
                 <span
                   style={{
                     width: "24px",
@@ -379,6 +443,50 @@ export default function DayPlanTab({ trip, memberId }) {
                       {spot.note}
                     </div>
                   )}
+                </div>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "2px", flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    disabled={isFirst}
+                    onClick={() => updateDayPlanMutation.mutate(moveSpot(plannedSpots, idx, -1))}
+                    aria-label={`Move ${spot.name} up`}
+                    title="Move up"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "6px",
+                      border: "none",
+                      background: "transparent",
+                      color: isFirst ? "var(--color-border)" : "var(--color-muted)",
+                      cursor: isFirst ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isLast}
+                    onClick={() => updateDayPlanMutation.mutate(moveSpot(plannedSpots, idx, 1))}
+                    aria-label={`Move ${spot.name} down`}
+                    title="Move down"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "6px",
+                      border: "none",
+                      background: "transparent",
+                      color: isLast ? "var(--color-border)" : "var(--color-muted)",
+                      cursor: isLast ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
                 </div>
                 <button
                   type="button"
