@@ -65,9 +65,38 @@ class TestControlController < ApplicationController
       trip
     end
 
+    flights = Array(params[:flights]).map do |f|
+      trip = Trip.find_by!(name: f[:trip_name])
+      user = User.find_by!(email: f[:user_email])
+      Flight.create!(
+        trip: trip,
+        user: user,
+        flight_number: f[:flight_number],
+        departure_airport: f[:departure_airport],
+        arrival_airport: f[:arrival_airport],
+        departure_time: f[:departure_time],
+        arrival_time: f[:arrival_time]
+      )
+    end
+
+    accommodations = Array(params[:accommodations]).map do |a|
+      trip = Trip.find_by!(name: a[:trip_name])
+      Accommodation.create!(
+        trip: trip,
+        name: a[:name],
+        address: a[:address],
+        start_date: a[:start_date],
+        end_date: a[:end_date],
+        latitude: a[:latitude] || 35.6762,
+        longitude: a[:longitude] || 139.6503
+      )
+    end
+
     render json: {
       members: members.map { |u| { id: u.id, name: u.name, email: u.email } },
-      trips: trips.map { |tr| { id: tr.id, name: tr.name, start_date: tr.start_date, end_date: tr.end_date } }
+      trips: trips.map { |tr| { id: tr.id, name: tr.name, start_date: tr.start_date, end_date: tr.end_date } },
+      flights: flights.map { |fl| { id: fl.id, flight_number: fl.flight_number } },
+      accommodations: accommodations.map { |ac| { id: ac.id, name: ac.name } }
     }, status: :created
   end
 
