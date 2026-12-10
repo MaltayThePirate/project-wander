@@ -164,19 +164,14 @@ export default function TripHomePage() {
           style={
             isMapView
               ? {
-                  position: "fixed",
-                  top: "12px",
-                  left: "12px",
-                  zIndex: 20,
-                  background: "rgba(255, 255, 255, 0.94)",
-                  backdropFilter: "blur(6px)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "10px",
-                  padding: "8px 12px",
-                  boxShadow: "0 2px 10px rgba(0, 0, 0, 0.12)",
+                  flexShrink: 0,
                   display: "flex",
+                  justifyContent: "flex-start",
                   alignItems: "center",
                   gap: "12px",
+                  padding: "8px 16px",
+                  borderBottom: "1px solid var(--color-border)",
+                  background: "var(--color-surface, #ffffff)",
                 }
               : {
                   display: "flex",
