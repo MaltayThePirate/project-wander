@@ -78,6 +78,38 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Tokyo Tower")).toBeVisible();
   });
 
+  test("attempting to save a duplicate Spot via Google Places search shows a clear error in the confirmation pop-up and does not duplicate it", async ({
+    page,
+    authedMember,
+  }) => {
+    const tripId = await seedTokyoTrip(authedMember.email);
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("Senso-ji Temple");
+    await page.getByRole("option", { name: /Senso-ji Temple/i }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByText("Senso-ji Temple", { exact: true })).toBeVisible();
+
+    // Attempt to add the same Spot again via Google Places search
+    await searchInput.fill("Senso-ji Temple");
+    await page.getByRole("option", { name: /Senso-ji Temple/i }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+
+    // Confirmation pop-up should display a clear duplicate error message
+    await expect(page.getByText(/already been added to this trip/i)).toBeVisible();
+
+    // Cancel out of the confirmation pop-up
+    await page.getByRole("button", { name: /cancel/i }).click();
+
+    // Master List should still have only one Senso-ji Temple
+    await expect(page.getByText("Senso-ji Temple", { exact: true })).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByText("Senso-ji Temple", { exact: true })).toHaveCount(1);
+  });
+
   test("cancelling out of the confirmation pop-up closes it without saving a Spot", async ({
     page,
     authedMember,
