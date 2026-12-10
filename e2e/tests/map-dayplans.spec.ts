@@ -23,7 +23,8 @@ test.describe("Map View and Day Plan assignment", () => {
 
     // Switch to Map View
     await page.getByRole("button", { name: "Map view" }).click();
-    await expect(page.getByText("Jun 1")).toBeVisible();
+    await expect(page.getByRole("button", { name: "All Days" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Day 1" })).toBeVisible();
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
 
     // Switch back to List View
@@ -90,8 +91,8 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.goto(`/trips/${tripId}`);
     await page.getByRole("button", { name: "Map view" }).click();
 
-    // Select June 2 in the date strip
-    await page.getByRole("button", { name: /Jun 2/i }).click();
+    // Select Day 2 in the date strip
+    await page.getByRole("button", { name: "Day 2", exact: true }).click();
 
     // Select the spot in the list
     await page.getByText("Osaka Castle").first().click();
@@ -108,7 +109,7 @@ test.describe("Map View and Day Plan assignment", () => {
     // Reload and verify persistence
     await page.reload();
     await page.getByRole("button", { name: "Map view" }).click();
-    await page.getByRole("button", { name: /Jun 2/i }).click();
+    await page.getByRole("button", { name: "Day 2", exact: true }).click();
     await page.getByText("Osaka Castle").first().click();
 
     const removeButton = page.getByRole("button", {
@@ -125,7 +126,7 @@ test.describe("Map View and Day Plan assignment", () => {
     // Reload and verify unassignment persisted
     await page.reload();
     await page.getByRole("button", { name: "Map view" }).click();
-    await page.getByRole("button", { name: /Jun 2/i }).click();
+    await page.getByRole("button", { name: "Day 2", exact: true }).click();
     await page.getByText("Osaka Castle").first().click();
     await expect(
       page.getByRole("button", { name: /Add to my plan for/i })
@@ -164,7 +165,7 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.getByRole("button", { name: "Map view" }).click();
 
     // Select Jun 2 where both accommodations overlap
-    await page.getByRole("button", { name: /Jun 2/i }).click();
+    await page.getByRole("button", { name: "Day 2", exact: true }).click();
 
     await expect(
       page.getByText(/2 stays overlap\. Choose the active one:/i)
