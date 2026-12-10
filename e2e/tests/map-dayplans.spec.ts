@@ -223,4 +223,48 @@ test.describe("Map View and Day Plan assignment", () => {
       viewport.width - 2
     );
   });
+
+  test("collapses and expands the Master Spots side panel to reveal full-screen map", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Tokyo Collapsible",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            { name: "Senso-ji Temple", category_names: ["Culture"] },
+            { name: "Tsukiji Market", category_names: ["Food"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    const panel = page.getByTestId("master-spots-panel");
+    const mapCanvas = page.getByTestId("map-canvas");
+
+    await expect(panel).toBeVisible();
+    await expect(mapCanvas).toBeVisible();
+    const mapBoxBefore = (await mapCanvas.boundingBox())!;
+
+    // Collapse the side panel
+    await page.getByRole("button", { name: "Collapse panel" }).click();
+
+    await expect(panel).not.toBeVisible();
+    const mapBoxAfterCollapse = (await mapCanvas.boundingBox())!;
+    expect(mapBoxAfterCollapse.width).toBeGreaterThan(mapBoxBefore.width);
+
+    // Expand the side panel back open
+    await page.getByRole("button", { name: "Expand panel" }).click();
+
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("Senso-ji Temple")).toBeVisible();
+  });
 });

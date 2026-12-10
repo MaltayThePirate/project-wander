@@ -59,6 +59,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   const [selectedSpotId, setSelectedSpotId] = useState(null);
   const [newlyAddedSpotId, setNewlyAddedSpotId] = useState(null);
   const [activeAccommodationId, setActiveAccommodationId] = useState(null);
+  const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
 
   // Quick-peek state on date chips
   const [peekDate, setPeekDate] = useState(null);
@@ -968,6 +969,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       {/* Workspace: Docked Full-Height Master Spots Panel + Map Canvas */}
       <div style={{ display: "flex", flex: 1, minHeight: 0, width: "100%" }}>
         {/* Docked Full-Height Master Spots Side Panel */}
+        {!isPanelCollapsed && (
         <aside
           data-testid="master-spots-panel"
           style={{
@@ -1001,19 +1003,38 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             >
               Master Spots
             </span>
-            <span
-              style={{
-                fontFamily: "var(--font-ibm-plex-mono), monospace",
-                fontSize: "11px",
-                color: "var(--color-muted)",
-              }}
-            >
-              {filteredSpots.length}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span
+                style={{
+                  fontFamily: "var(--font-ibm-plex-mono), monospace",
+                  fontSize: "11px",
+                  color: "var(--color-muted)",
+                }}
+              >
+                {visibleSpots.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Collapse panel"
+                onClick={() => setIsPanelCollapsed(true)}
+                style={{
+                  background: "transparent",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "6px",
+                  padding: "2px 6px",
+                  fontSize: "12px",
+                  lineHeight: 1.2,
+                  color: "var(--color-ink)",
+                  cursor: "pointer",
+                }}
+              >
+                «
+              </button>
+            </div>
           </div>
 
           <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
-            {filteredSpots.length === 0 ? (
+            {visibleSpots.length === 0 ? (
               <div
                 style={{
                   padding: "24px 12px",
@@ -1026,7 +1047,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {filteredSpots.map((spot) => {
+                {visibleSpots.map((spot) => {
                   const isSelected = spot.id === selectedSpotId;
                   const isHovered = spot.id === hoveredSpotId;
                   return (
@@ -1096,12 +1117,41 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             )}
           </div>
         </aside>
+        )}
 
         {/* Map Canvas (fills remaining width & height) */}
         <div
           data-testid="map-canvas"
           style={{ position: "relative", flex: 1, minWidth: 0, height: "100%", minHeight: 0 }}
         >
+          {isPanelCollapsed && (
+            <button
+              type="button"
+              aria-label="Expand panel"
+              onClick={() => setIsPanelCollapsed(false)}
+              style={{
+                position: "absolute",
+                top: "12px",
+                left: "12px",
+                zIndex: 10,
+                background: "#FFFFFF",
+                border: "1px solid var(--color-border)",
+                borderRadius: "8px",
+                padding: "6px 10px",
+                fontSize: "12px",
+                fontWeight: 500,
+                color: "var(--color-ink)",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.12)",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
+              <span>»</span>
+              <span>Master Spots</span>
+            </button>
+          )}
           <div
             ref={mapRef}
             style={{
