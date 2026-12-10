@@ -84,8 +84,8 @@ export default function SpotPreviewModal({
       onSpotCreated?.(createdSpot);
       onClose();
     },
-    onError: () => {
-      setError("Unable to add spot. Please try again.");
+    onError: (err) => {
+      setError(err?.message || "Unable to add spot. Please try again.");
     },
   });
 
