@@ -267,4 +267,70 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(panel).toBeVisible();
     await expect(panel.getByText("Senso-ji Temple")).toBeVisible();
   });
+
+  test("resizes Master Spots side panel width within min/max bounds via drag handle", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Tokyo Resizable",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [{ name: "Senso-ji Temple", category_names: ["Culture"] }],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    const panel = page.getByTestId("master-spots-panel");
+    const handle = page.getByTestId("panel-resize-handle");
+
+    await expect(panel).toBeVisible();
+    await expect(handle).toBeVisible();
+
+    const initialBox = (await panel.boundingBox())!;
+    const handleBox = (await handle.boundingBox())!;
+    const startX = handleBox.x + handleBox.width / 2;
+    const startY = handleBox.y + handleBox.height / 2;
+
+    // Drag right by 100px
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 100, startY);
+    await page.mouse.up();
+
+    const widenedBox = (await panel.boundingBox())!;
+    expect(widenedBox.width).toBeGreaterThanOrEqual(initialBox.width + 90);
+    expect(widenedBox.width).toBeLessThanOrEqual(initialBox.width + 110);
+
+    // Drag far right -> clamped to max 600px
+    const widenedHandleBox = (await handle.boundingBox())!;
+    const midX = widenedHandleBox.x + widenedHandleBox.width / 2;
+    await page.mouse.move(midX, startY);
+    await page.mouse.down();
+    await page.mouse.move(midX + 500, startY);
+    await page.mouse.up();
+
+    const maxBox = (await panel.boundingBox())!;
+    expect(maxBox.width).toBeLessThanOrEqual(600);
+    expect(maxBox.width).toBeGreaterThanOrEqual(590);
+
+    // Drag far left -> clamped to min 240px
+    const maxHandleBox = (await handle.boundingBox())!;
+    const farX = maxHandleBox.x + maxHandleBox.width / 2;
+    await page.mouse.move(farX, startY);
+    await page.mouse.down();
+    await page.mouse.move(farX - 600, startY);
+    await page.mouse.up();
+
+    const minBox = (await panel.boundingBox())!;
+    expect(minBox.width).toBeGreaterThanOrEqual(240);
+    expect(minBox.width).toBeLessThanOrEqual(250);
+  });
 });
