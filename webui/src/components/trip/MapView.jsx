@@ -8,6 +8,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
 import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
 import SpotPreviewModal, { buildSpotCreatePayload } from "@/components/trip/SpotPreviewModal";
+import { groupSpotsByCategory, groupSpotsByDay } from "@/lib/spotGrouping";
 
 const STAMP_TILT = -1.5;
 
@@ -54,6 +55,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   });
 
   const [activeCategories, setActiveCategories] = useState([]);
+  const [groupBy, setGroupBy] = useState("category");
   const [hoveredSpotId, setHoveredSpotId] = useState(null);
   const [hoveredPinPos, setHoveredPinPos] = useState(null);
   const [selectedSpotId, setSelectedSpotId] = useState(null);
@@ -1001,15 +1003,62 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             >
               Master Spots
             </span>
-            <span
-              style={{
-                fontFamily: "var(--font-ibm-plex-mono), monospace",
-                fontSize: "11px",
-                color: "var(--color-muted)",
-              }}
-            >
-              {filteredSpots.length}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div
+                role="group"
+                aria-label="Group by"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "6px",
+                  overflow: "hidden",
+                  fontSize: "11px",
+                  fontFamily: "var(--font-ibm-plex-mono), monospace",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setGroupBy("category")}
+                  aria-pressed={groupBy === "category"}
+                  style={{
+                    padding: "3px 8px",
+                    border: "none",
+                    cursor: "pointer",
+                    background: groupBy === "category" ? "var(--color-ink)" : "transparent",
+                    color: groupBy === "category" ? "#FFFFFF" : "var(--color-muted)",
+                    fontWeight: groupBy === "category" ? 600 : 400,
+                  }}
+                >
+                  Category
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGroupBy("day")}
+                  aria-pressed={groupBy === "day"}
+                  style={{
+                    padding: "3px 8px",
+                    border: "none",
+                    borderLeft: "1px solid var(--color-border)",
+                    cursor: "pointer",
+                    background: groupBy === "day" ? "var(--color-ink)" : "transparent",
+                    color: groupBy === "day" ? "#FFFFFF" : "var(--color-muted)",
+                    fontWeight: groupBy === "day" ? 600 : 400,
+                  }}
+                >
+                  Day
+                </button>
+              </div>
+              <span
+                style={{
+                  fontFamily: "var(--font-ibm-plex-mono), monospace",
+                  fontSize: "11px",
+                  color: "var(--color-muted)",
+                }}
+              >
+                {filteredSpots.length}
+              </span>
+            </div>
           </div>
 
           <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
@@ -1025,13 +1074,18 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                 No spots match the current filter.
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {filteredSpots.map((spot) => {
+              (() => {
+                const { groups, ideas } =
+                  groupBy === "day"
+                    ? groupSpotsByDay(filteredSpots, dayPlansData, rawDates)
+                    : groupSpotsByCategory(filteredSpots, tripCategories);
+
+                const renderSpotCard = (spot, keyPrefix) => {
                   const isSelected = spot.id === selectedSpotId;
                   const isHovered = spot.id === hoveredSpotId;
                   return (
                     <button
-                      key={spot.id}
+                      key={`${keyPrefix}-${spot.id}`}
                       type="button"
                       onClick={() => setSelectedSpotId(spot.id)}
                       onMouseEnter={() => setHoveredSpotId(spot.id)}
@@ -1091,8 +1145,68 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                       )}
                     </button>
                   );
-                })}
-              </div>
+                };
+
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                    {groups.map((group) => (
+                      <section key={group.id} data-testid={`spot-group-${group.id}`}>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            padding: "2px 4px 6px",
+                            fontFamily: "var(--font-ibm-plex-mono), monospace",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            letterSpacing: "0.04em",
+                            textTransform: "uppercase",
+                            color: group.color || "var(--color-muted)",
+                          }}
+                        >
+                          <span>{group.label}</span>
+                          <span>{group.spots.length}</span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                          {group.spots.map((spot) => renderSpotCard(spot, group.id))}
+                        </div>
+                      </section>
+                    ))}
+
+                    {ideas.length > 0 && (
+                      <section
+                        data-testid="spot-group-ideas"
+                        style={{
+                          borderTop: "1px dashed var(--color-border)",
+                          paddingTop: "10px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            padding: "2px 4px 6px",
+                            fontFamily: "var(--font-ibm-plex-mono), monospace",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            letterSpacing: "0.04em",
+                            textTransform: "uppercase",
+                            color: "var(--color-muted)",
+                          }}
+                        >
+                          <span>Ideas</span>
+                          <span>{ideas.length}</span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                          {ideas.map((spot) => renderSpotCard(spot, "ideas"))}
+                        </div>
+                      </section>
+                    )}
+                  </div>
+                );
+              })()
             )}
           </div>
         </aside>
