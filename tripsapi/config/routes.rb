@@ -13,6 +13,7 @@ Rails.application.routes.draw do
   get "users/me", to: "users#me"
 
   get "places/search", to: "places#search", as: :places_search
+  get "places/photo", to: "places#photo", as: :places_photo
   get "places/:place_id", to: "places#show", as: :place
 
   resources :trips, only: [ :index, :create, :show, :update ] do

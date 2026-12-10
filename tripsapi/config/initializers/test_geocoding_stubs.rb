@@ -72,18 +72,20 @@ if Rails.env.test?
       end
     end
 
-    SpotsController.class_eval do
-      private
+    [SpotsController, PlacesController].each do |ctrl|
+      ctrl.class_eval do
+        private
 
-      def fetch_google_photo(_photo_reference)
-        png_bytes = Base64.decode64(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        )
-        res = Net::HTTPOK.new("1.1", "200", "OK")
-        res["content-type"] = "image/png"
-        res.instance_variable_set(:@body, png_bytes)
-        res.instance_variable_set(:@read, true)
-        res
+        def fetch_google_photo(_photo_reference)
+          png_bytes = Base64.decode64(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+          )
+          res = Net::HTTPOK.new("1.1", "200", "OK")
+          res["content-type"] = "image/png"
+          res.instance_variable_set(:@body, png_bytes)
+          res.instance_variable_set(:@read, true)
+          res
+        end
       end
     end
 

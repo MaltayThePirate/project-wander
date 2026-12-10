@@ -42,4 +42,15 @@ class PlacesControllerTest < ActionDispatch::IntegrationTest
     assert json["source_url"].present?
     assert json["photo_reference"].present?
   end
+
+  test "photo returns image for valid photo_reference" do
+    get places_photo_url, params: { photo_reference: "test-photo-ref-senso-ji" }, headers: auth_headers_for(@user)
+    assert_response :ok
+    assert_equal "image/png", response.content_type
+  end
+
+  test "photo returns not_found when photo_reference is blank" do
+    get places_photo_url, headers: auth_headers_for(@user)
+    assert_response :not_found
+  end
 end
