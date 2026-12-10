@@ -171,7 +171,6 @@ export default function TripHomePage() {
                   gap: "12px",
                   padding: "8px 16px",
                   borderBottom: "1px solid var(--color-border)",
-                  background: "var(--color-surface, #ffffff)",
                 }
               : {
                   display: "flex",
