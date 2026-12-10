@@ -71,6 +71,38 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText(/no places found/i)).toBeVisible();
   });
 
+  test("biases Google Places search toward current map viewport while still returning global results", async ({
+    page,
+    authedMember,
+  }) => {
+    const tripId = await seedTokyoTrip(authedMember.email);
+
+    const searchRequests: URL[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/places/search")) {
+        searchRequests.push(new URL(req.url()));
+      }
+    });
+
+    await page.goto(`/trips/${tripId}`);
+
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("Tower");
+
+    const options = page.getByRole("option");
+    await expect(options.first()).toContainText("Tokyo Tower");
+    await expect(page.getByRole("option", { name: /Eiffel Tower/i })).toBeVisible();
+
+    expect(searchRequests.length).toBeGreaterThan(0);
+    const lastReq = searchRequests[searchRequests.length - 1];
+    expect(lastReq.searchParams.get("lat")).toBeTruthy();
+    expect(lastReq.searchParams.get("lng")).toBeTruthy();
+
+    // Global query for a place outside the Tokyo viewport still returns results
+    await searchInput.fill("Eiffel Tower");
+    await expect(page.getByRole("option", { name: /Eiffel Tower/i })).toBeVisible();
+  });
+
   test("editing a Spot's inline note, managing multiple categories, and deleting a Spot", async ({
     page,
     authedMember,

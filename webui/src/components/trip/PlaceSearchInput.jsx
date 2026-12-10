@@ -9,6 +9,7 @@ export default function PlaceSearchInput({
   placeholder = "Search for a place or address...",
   biasLat = null,
   biasLng = null,
+  biasRadius = null,
   disabled = false,
 }) {
   const [query, setQuery] = useState("");
@@ -46,6 +47,9 @@ export default function PlaceSearchInput({
         if (biasLat != null && biasLng != null) {
           params.set("lat", String(biasLat));
           params.set("lng", String(biasLng));
+          if (biasRadius != null) {
+            params.set("radius", String(biasRadius));
+          }
         }
         const data = await apiGet(`/places/search?${params.toString()}`);
         if (!cancelled) {
