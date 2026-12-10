@@ -46,6 +46,12 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   const [map, setMap] = useState(null);
   const markersRef = useRef([]);
   const overlayRef = useRef(null);
+  const [viewportBias, setViewportBias] = useState(() => {
+    if (spots && spots.length > 0 && spots[0].latitude && spots[0].longitude) {
+      return { lat: spots[0].latitude, lng: spots[0].longitude, radius: 50000 };
+    }
+    return { lat: 35.6762, lng: 139.6503, radius: 50000 };
+  });
 
   const [activeCategories, setActiveCategories] = useState([]);
   const [hoveredSpotId, setHoveredSpotId] = useState(null);
@@ -392,6 +398,13 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     mapInstance.addListener("click", () => {
       setSelectedSpotId(null);
       setNewlyAddedSpotId(null);
+    });
+
+    mapInstance.addListener("idle", () => {
+      const c = mapInstance.getCenter();
+      if (c) {
+        setViewportBias({ lat: c.lat(), lng: c.lng(), radius: 50000 });
+      }
     });
 
     const overlay = new window.google.maps.OverlayView();
@@ -806,6 +819,9 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
           >
             <PlaceSearchInput
               placeholder="Search for a place or address..."
+              biasLat={viewportBias.lat}
+              biasLng={viewportBias.lng}
+              biasRadius={viewportBias.radius}
               onSelectPlace={(details) => {
                 setQuickAddError(null);
                 setPreviewError(null);

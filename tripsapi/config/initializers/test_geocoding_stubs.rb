@@ -102,6 +102,12 @@ if Rails.env.test?
           address: "Tokyo Tower, Tokyo, Japan",
           latitude: 35.6585805,
           longitude: 139.7454329
+        },
+        "test-place-eiffel-tower" => {
+          name: "Eiffel Tower",
+          address: "Champ de Mars, Paris, France",
+          latitude: 48.8583701,
+          longitude: 2.2944813
         }
       }.freeze
 
@@ -111,16 +117,39 @@ if Rails.env.test?
 
         slug = q.parameterize
         place_id = "test-place-#{slug}"
-        known = KNOWN_TEST_PLACES[place_id]
-        name = known ? known[:name] : q
-        address = known ? known[:address] : "#{q}, Tokyo, Japan"
+
+        downcased = q.downcase
+        matches = KNOWN_TEST_PLACES.select do |_id, place|
+          place[:name].downcase.include?(downcased) || place[:address].downcase.include?(downcased)
+        end
+
+        if matches.size > 1 || KNOWN_TEST_PLACES.key?(place_id)
+          ordered = if lat.present? && lng.present?
+            bias_lat = lat.to_f
+            bias_lng = lng.to_f
+            matches.sort_by do |_id, place|
+              (place[:latitude] - bias_lat)**2 + (place[:longitude] - bias_lng)**2
+            end
+          else
+            matches.to_a
+          end
+
+          return ordered.map do |place_id, place|
+            {
+              place_id: place_id,
+              name: place[:name],
+              address: place[:address],
+              description: place[:address]
+            }
+          end
+        end
 
         [
           {
             place_id: place_id,
-            name: name,
-            address: address,
-            description: address
+            name: q,
+            address: "#{q}, Tokyo, Japan",
+            description: "#{q}, Tokyo, Japan"
           }
         ]
       end
