@@ -6,7 +6,8 @@ import { Home, X, Plus, Check, MoreHorizontal, Trash2 } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/lib/api";
 import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
-import SpotPreviewModal from "@/components/trip/SpotPreviewModal";
+import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
+import SpotPreviewModal, { buildSpotCreatePayload } from "@/components/trip/SpotPreviewModal";
 
 const STAMP_TILT = -1.5;
 
@@ -45,6 +46,12 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   const [map, setMap] = useState(null);
   const markersRef = useRef([]);
   const overlayRef = useRef(null);
+  const [viewportBias, setViewportBias] = useState(() => {
+    if (spots && spots.length > 0 && spots[0].latitude && spots[0].longitude) {
+      return { lat: spots[0].latitude, lng: spots[0].longitude, radius: 50000 };
+    }
+    return { lat: 35.6762, lng: 139.6503, radius: 50000 };
+  });
 
   const [activeCategories, setActiveCategories] = useState([]);
   const [hoveredSpotId, setHoveredSpotId] = useState(null);
@@ -283,12 +290,10 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
 
   const savePreviewSpotMutation = useMutation({
     mutationFn: () =>
-      apiPost(`/trips/${tripId}/spots`, {
-        spot: {
-          source_url: previewSpot.source_url,
-          category_ids: previewCategoryIds,
-        },
-      }),
+      apiPost(
+        `/trips/${tripId}/spots`,
+        buildSpotCreatePayload(previewSpot, { categoryIds: previewCategoryIds })
+      ),
     onSuccess: (createdSpot) => {
       setPreviewSpot(null);
       setPreviewUrl("");
@@ -385,6 +390,13 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     mapInstance.addListener("click", () => {
       setSelectedSpotId(null);
       setNewlyAddedSpotId(null);
+    });
+
+    mapInstance.addListener("idle", () => {
+      const c = mapInstance.getCenter();
+      if (c) {
+        setViewportBias({ lat: c.lat(), lng: c.lng(), radius: 50000 });
+      }
     });
 
     const overlay = new window.google.maps.OverlayView();
@@ -788,8 +800,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             )}
           </div>
 
-          <form
-            onSubmit={handleQuickAddSubmit}
+          <div
             style={{
               display: "flex",
               gap: "8px",
@@ -798,40 +809,20 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               alignItems: "center",
             }}
           >
-            <input
-              ref={quickAddInputRef}
-              value={quickAddUrl}
-              onChange={(e) => setQuickAddUrl(e.target.value)}
-              placeholder="Paste a Google or Apple Maps link to add a Spot"
-              disabled={quickAddMutation.isPending}
-              style={{
-                flex: 1,
-                border: "1.5px dashed var(--color-border)",
-                borderRadius: "8px",
-                padding: "6px 10px",
-                fontFamily: "var(--font-inter), sans-serif",
-                fontSize: "12.5px",
-                color: "var(--color-ink)",
-                background: "#FAF7F1",
+            <PlaceSearchInput
+              placeholder="Search for a place or address..."
+              biasLat={viewportBias.lat}
+              biasLng={viewportBias.lng}
+              biasRadius={viewportBias.radius}
+              onSelectPlace={(details) => {
+                setQuickAddError(null);
+                setPreviewError(null);
+                setPreviewSpot(details);
+                setPreviewUrl(details?.source_url || "");
+                setPreviewCategoryIds([]);
               }}
             />
-            <button
-              type="submit"
-              disabled={quickAddMutation.isPending || !quickAddUrl.trim()}
-              style={{
-                border: "1.5px solid var(--color-ink)",
-                borderRadius: "8px",
-                padding: "6px 14px",
-                background: "var(--color-ink)",
-                color: "#FFFFFF",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                cursor: quickAddMutation.isPending ? "wait" : "pointer",
-              }}
-            >
-              Add
-            </button>
-          </form>
+          </div>
         </div>
 
         {/* Quick-Add Error */}

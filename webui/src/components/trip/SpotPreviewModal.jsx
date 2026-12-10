@@ -17,6 +17,23 @@ const CATEGORY_COLORS = [
   "#475569",
 ];
 
+export function buildSpotCreatePayload(previewSpot, { categoryIds = [], note } = {}) {
+  const spot = {
+    name: previewSpot.name,
+    address: previewSpot.address,
+    latitude: previewSpot.latitude,
+    longitude: previewSpot.longitude,
+    source_url: previewSpot.source_url,
+    source_provider: "google",
+    photo_reference: previewSpot.photo_reference,
+    category_ids: categoryIds,
+  };
+  if (note !== undefined) {
+    spot.note = note;
+  }
+  return { spot };
+}
+
 export default function SpotPreviewModal({
   tripId,
   previewSpot,
@@ -64,13 +81,13 @@ export default function SpotPreviewModal({
 
   const saveSpotMutation = useMutation({
     mutationFn: () =>
-      apiPost(`/trips/${tripId}/spots`, {
-        spot: {
-          source_url: previewSpot.source_url,
-          category_ids: selectedCategoryIds,
+      apiPost(
+        `/trips/${tripId}/spots`,
+        buildSpotCreatePayload(previewSpot, {
+          categoryIds: selectedCategoryIds,
           note: note.trim(),
-        },
-      }),
+        })
+      ),
     onSuccess: (createdSpot) => {
       queryClient.invalidateQueries({
         predicate: (q) => q.queryKey[0] === "trip" && String(q.queryKey[1]) === String(tripId),
@@ -78,8 +95,8 @@ export default function SpotPreviewModal({
       onSpotCreated?.(createdSpot);
       onClose();
     },
-    onError: () => {
-      setError("Unable to add spot. Please try again.");
+    onError: (err) => {
+      setError(err?.message || "Unable to add spot. Please try again.");
     },
   });
 
@@ -164,6 +181,29 @@ export default function SpotPreviewModal({
         </div>
 
         {/* Spot Details */}
+        {previewSpot.photo_reference && (
+          <div
+            style={{
+              width: "100%",
+              height: "160px",
+              borderRadius: "10px",
+              overflow: "hidden",
+              background: "#F5F2EB",
+            }}
+          >
+            <img
+              src={`/api/proxy/places/photo?photo_reference=${encodeURIComponent(previewSpot.photo_reference)}`}
+              alt={previewSpot.name}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                display: "block",
+              }}
+            />
+          </div>
+        )}
+
         <div>
           <div
             style={{

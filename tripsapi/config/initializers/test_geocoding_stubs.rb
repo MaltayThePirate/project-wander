@@ -72,18 +72,106 @@ if Rails.env.test?
       end
     end
 
-    SpotsController.class_eval do
-      private
+    [SpotsController, PlacesController].each do |ctrl|
+      ctrl.class_eval do
+        private
 
-      def fetch_google_photo(_photo_reference)
-        png_bytes = Base64.decode64(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        )
-        res = Net::HTTPOK.new("1.1", "200", "OK")
-        res["content-type"] = "image/png"
-        res.instance_variable_set(:@body, png_bytes)
-        res.instance_variable_set(:@read, true)
-        res
+        def fetch_google_photo(_photo_reference)
+          png_bytes = Base64.decode64(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+          )
+          res = Net::HTTPOK.new("1.1", "200", "OK")
+          res["content-type"] = "image/png"
+          res.instance_variable_set(:@body, png_bytes)
+          res.instance_variable_set(:@read, true)
+          res
+        end
+      end
+    end
+
+    Geocoding::GooglePlaces.class_eval do
+      KNOWN_TEST_PLACES = {
+        "test-place-senso-ji-temple" => {
+          name: "Senso-ji Temple",
+          address: "Senso-ji Temple, Tokyo, Japan",
+          latitude: 35.7147651,
+          longitude: 139.7966553
+        },
+        "test-place-tokyo-tower" => {
+          name: "Tokyo Tower",
+          address: "Tokyo Tower, Tokyo, Japan",
+          latitude: 35.6585805,
+          longitude: 139.7454329
+        },
+        "test-place-eiffel-tower" => {
+          name: "Eiffel Tower",
+          address: "Champ de Mars, Paris, France",
+          latitude: 48.8583701,
+          longitude: 2.2944813
+        }
+      }.freeze
+
+      def self.search(query, lat: nil, lng: nil, radius: nil)
+        q = query.to_s.strip
+        return [] if q.blank? || q.downcase.include?("no-results")
+
+        slug = q.parameterize
+        place_id = "test-place-#{slug}"
+
+        downcased = q.downcase
+        matches = KNOWN_TEST_PLACES.select do |_id, place|
+          place[:name].downcase.include?(downcased) || place[:address].downcase.include?(downcased)
+        end
+
+        if matches.size > 1 || KNOWN_TEST_PLACES.key?(place_id)
+          ordered = if lat.present? && lng.present?
+            bias_lat = lat.to_f
+            bias_lng = lng.to_f
+            matches.sort_by do |_id, place|
+              (place[:latitude] - bias_lat)**2 + (place[:longitude] - bias_lng)**2
+            end
+          else
+            matches.to_a
+          end
+
+          return ordered.map do |place_id, place|
+            {
+              place_id: place_id,
+              name: place[:name],
+              address: place[:address],
+              description: place[:address]
+            }
+          end
+        end
+
+        [
+          {
+            place_id: place_id,
+            name: q,
+            address: "#{q}, Tokyo, Japan",
+            description: "#{q}, Tokyo, Japan"
+          }
+        ]
+      end
+
+      def self.details(place_id)
+        raise Geocoding::Error, "place_id is required" if place_id.blank?
+
+        known = KNOWN_TEST_PLACES[place_id]
+        name = known ? known[:name] : place_id.sub(/\Atest-place-/, "").tr("-", " ").titleize
+        address = known ? known[:address] : "#{name}, Tokyo, Japan"
+        latitude = known ? known[:latitude] : 35.7147651
+        longitude = known ? known[:longitude] : 139.7966553
+
+        {
+          place_id: place_id,
+          name: name,
+          address: address,
+          latitude: latitude,
+          longitude: longitude,
+          source_url: "https://www.google.com/maps/place/?q=place_id:#{place_id}",
+          photo_reference: "test-photo-ref-#{place_id}"
+        }
       end
     end
   end
