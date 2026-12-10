@@ -12,11 +12,11 @@ Rails.application.routes.draw do
 
   get "users/me", to: "users#me"
 
+  get "places/search", to: "places#search", as: :places_search
+  get "places/:place_id", to: "places#show", as: :place
+
   resources :trips, only: [ :index, :create, :show, :update ] do
     resources :spots, only: [ :index, :create, :update, :destroy ] do
-      collection do
-        post :preview
-      end
       member do
         get :photo
       end

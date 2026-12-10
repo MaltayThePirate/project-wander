@@ -86,5 +86,62 @@ if Rails.env.test?
         res
       end
     end
+
+    Geocoding::GooglePlaces.class_eval do
+      KNOWN_TEST_PLACES = {
+        "test-place-senso-ji-temple" => {
+          name: "Senso-ji Temple",
+          address: "Senso-ji Temple, Tokyo, Japan",
+          latitude: 35.7147651,
+          longitude: 139.7966553
+        },
+        "test-place-tokyo-tower" => {
+          name: "Tokyo Tower",
+          address: "Tokyo Tower, Tokyo, Japan",
+          latitude: 35.6585805,
+          longitude: 139.7454329
+        }
+      }.freeze
+
+      def self.search(query, lat: nil, lng: nil, radius: nil)
+        q = query.to_s.strip
+        return [] if q.blank? || q.downcase.include?("no-results")
+
+        slug = q.parameterize
+        place_id = "test-place-#{slug}"
+        known = KNOWN_TEST_PLACES[place_id]
+        name = known ? known[:name] : q
+        address = known ? known[:address] : "#{q}, Tokyo, Japan"
+
+        [
+          {
+            place_id: place_id,
+            name: name,
+            address: address,
+            description: address
+          }
+        ]
+      end
+
+      def self.details(place_id)
+        raise Geocoding::Error, "place_id is required" if place_id.blank?
+
+        known = KNOWN_TEST_PLACES[place_id]
+        name = known ? known[:name] : place_id.sub(/\Atest-place-/, "").tr("-", " ").titleize
+        address = known ? known[:address] : "#{name}, Tokyo, Japan"
+        latitude = known ? known[:latitude] : 35.7147651
+        longitude = known ? known[:longitude] : 139.7966553
+
+        {
+          place_id: place_id,
+          name: name,
+          address: address,
+          latitude: latitude,
+          longitude: longitude,
+          source_url: "https://www.google.com/maps/place/?q=place_id:#{place_id}",
+          photo_reference: "test-photo-ref-#{place_id}"
+        }
+      end
+    end
   end
 end

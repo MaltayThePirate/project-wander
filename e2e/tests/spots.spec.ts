@@ -20,7 +20,7 @@ async function seedTokyoTrip(memberEmail: string) {
 }
 
 test.describe("Spots and Categories", () => {
-  test("quick-adding a valid Maps link opens preview, saves Spot with categories and note, and persists across reloads", async ({
+  test("searching for a place in Google Places, selecting a result, and saving Spot with categories and note persists across reloads", async ({
     page,
     authedMember,
   }) => {
@@ -28,12 +28,13 @@ test.describe("Spots and Categories", () => {
 
     await page.goto(`/trips/${tripId}`);
 
-    const quickAddInput = page.getByPlaceholder(
-      "Paste a Google or Apple Maps link to add a Spot"
-    );
-    await quickAddInput.fill(VALID_MAPS_URL);
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("Senso-ji Temple");
 
-    // Preview should appear with resolved name & address
+    // Select the stubbed Google Places result from the dropdown
+    await page.getByRole("option", { name: /Senso-ji Temple/i }).click();
+
+    // Preview modal should appear with resolved name & address
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
     await expect(page.getByText("Senso-ji Temple, Tokyo, Japan")).toBeVisible();
 
@@ -56,7 +57,7 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Visit early morning")).toBeVisible();
   });
 
-  test("pasting an invalid Maps link displays an inline error banner without creating a Spot", async ({
+  test("searching for a query with no matches displays empty state without creating a Spot", async ({
     page,
     authedMember,
   }) => {
@@ -64,14 +65,10 @@ test.describe("Spots and Categories", () => {
 
     await page.goto(`/trips/${tripId}`);
 
-    const quickAddInput = page.getByPlaceholder(
-      "Paste a Google or Apple Maps link to add a Spot"
-    );
-    await quickAddInput.fill("https://not-a-maps-link.example.com/foo");
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("no-results-xyz");
 
-    await expect(
-      page.getByText(/unable to find the spot|google maps link/i)
-    ).toBeVisible();
+    await expect(page.getByText(/no places found/i)).toBeVisible();
   });
 
   test("editing a Spot's inline note, managing multiple categories, and deleting a Spot", async ({
@@ -82,11 +79,10 @@ test.describe("Spots and Categories", () => {
 
     await page.goto(`/trips/${tripId}`);
 
-    // Add a spot first
-    const quickAddInput = page.getByPlaceholder(
-      "Paste a Google or Apple Maps link to add a Spot"
-    );
-    await quickAddInput.fill(SECOND_MAPS_URL);
+    // Add a spot first via Google Places search
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("Tokyo Tower");
+    await page.getByRole("option", { name: /Tokyo Tower/i }).click();
     await expect(page.getByText("Tokyo Tower")).toBeVisible();
     await page.getByRole("button", { name: /save spot|add spot/i }).click();
     await expect(page.getByText("Tokyo Tower")).toBeVisible();
