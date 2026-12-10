@@ -34,9 +34,10 @@ test.describe("Spots and Categories", () => {
     // Select the stubbed Google Places result from the dropdown
     await page.getByRole("option", { name: /Senso-ji Temple/i }).click();
 
-    // Preview modal should appear with resolved name & address
+    // Preview modal should appear with resolved name, address, and photo
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
     await expect(page.getByText("Senso-ji Temple, Tokyo, Japan")).toBeVisible();
+    await expect(page.locator("img[alt='Senso-ji Temple']")).toBeVisible();
 
     // Select a starter category and add a note
     await page.getByRole("button", { name: "Sightseeing" }).first().click();
@@ -55,6 +56,46 @@ test.describe("Spots and Categories", () => {
     await page.reload();
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
     await expect(page.getByText("Visit early morning")).toBeVisible();
+  });
+
+  test("saving a Spot from confirmation pop-up with blank Categories and blank Spot Note succeeds", async ({
+    page,
+    authedMember,
+  }) => {
+    const tripId = await seedTokyoTrip(authedMember.email);
+
+    await page.goto(`/trips/${tripId}`);
+
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("Tokyo Tower");
+    await page.getByRole("option", { name: /Tokyo Tower/i }).click();
+
+    await expect(page.getByText("Tokyo Tower")).toBeVisible();
+    await page.getByRole("button", { name: /save spot|add spot/i }).click();
+
+    await expect(page.getByText("Tokyo Tower")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Tokyo Tower")).toBeVisible();
+  });
+
+  test("cancelling out of the confirmation pop-up closes it without saving a Spot", async ({
+    page,
+    authedMember,
+  }) => {
+    const tripId = await seedTokyoTrip(authedMember.email);
+
+    await page.goto(`/trips/${tripId}`);
+
+    const searchInput = page.getByPlaceholder("Search for a place or address...");
+    await searchInput.fill("Shibuya Crossing");
+    await page.getByRole("option", { name: /Shibuya Crossing/i }).click();
+
+    await expect(page.getByText("Shibuya Crossing")).toBeVisible();
+    await page.getByRole("button", { name: /cancel/i }).click();
+
+    await expect(page.getByText("Shibuya Crossing")).not.toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Shibuya Crossing")).not.toBeVisible();
   });
 
   test("searching for a query with no matches displays empty state without creating a Spot", async ({

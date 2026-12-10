@@ -170,6 +170,29 @@ export default function SpotPreviewModal({
         </div>
 
         {/* Spot Details */}
+        {previewSpot.photo_reference && (
+          <div
+            style={{
+              width: "100%",
+              height: "160px",
+              borderRadius: "10px",
+              overflow: "hidden",
+              background: "#F5F2EB",
+            }}
+          >
+            <img
+              src={`/api/proxy/places/photo?photo_reference=${encodeURIComponent(previewSpot.photo_reference)}`}
+              alt={previewSpot.name}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                display: "block",
+              }}
+            />
+          </div>
+        )}
+
         <div>
           <div
             style={{
