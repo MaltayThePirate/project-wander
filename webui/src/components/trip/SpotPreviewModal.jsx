@@ -17,6 +17,23 @@ const CATEGORY_COLORS = [
   "#475569",
 ];
 
+export function buildSpotCreatePayload(previewSpot, { categoryIds = [], note } = {}) {
+  const spot = {
+    name: previewSpot.name,
+    address: previewSpot.address,
+    latitude: previewSpot.latitude,
+    longitude: previewSpot.longitude,
+    source_url: previewSpot.source_url,
+    source_provider: "google",
+    photo_reference: previewSpot.photo_reference,
+    category_ids: categoryIds,
+  };
+  if (note !== undefined) {
+    spot.note = note;
+  }
+  return { spot };
+}
+
 export default function SpotPreviewModal({
   tripId,
   previewSpot,
@@ -64,19 +81,13 @@ export default function SpotPreviewModal({
 
   const saveSpotMutation = useMutation({
     mutationFn: () =>
-      apiPost(`/trips/${tripId}/spots`, {
-        spot: {
-          name: previewSpot.name,
-          address: previewSpot.address,
-          latitude: previewSpot.latitude,
-          longitude: previewSpot.longitude,
-          source_url: previewSpot.source_url,
-          source_provider: "google",
-          photo_reference: previewSpot.photo_reference,
-          category_ids: selectedCategoryIds,
+      apiPost(
+        `/trips/${tripId}/spots`,
+        buildSpotCreatePayload(previewSpot, {
+          categoryIds: selectedCategoryIds,
           note: note.trim(),
-        },
-      }),
+        })
+      ),
     onSuccess: (createdSpot) => {
       queryClient.invalidateQueries({
         predicate: (q) => q.queryKey[0] === "trip" && String(q.queryKey[1]) === String(tripId),

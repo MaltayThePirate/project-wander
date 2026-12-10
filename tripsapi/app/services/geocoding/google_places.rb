@@ -9,9 +9,6 @@ module Geocoding
     def self.search(query, lat: nil, lng: nil, radius: nil)
       return [] if query.blank?
 
-      api_key = ENV.fetch("GOOGLE_PLACES_API_KEY") { ENV["GOOGLE_MAPS_API_KEY"] }
-      raise Geocoding::Error, "GOOGLE_PLACES_API_KEY is not configured" if api_key.blank?
-
       uri = URI(AUTOCOMPLETE_URL)
       params = { input: query.to_s.strip, key: api_key }
       if lat.present? && lng.present?
@@ -20,10 +17,7 @@ module Geocoding
       end
       uri.query = URI.encode_www_form(params)
 
-      response = Net::HTTP.get_response(uri)
-      raise Geocoding::Error, "Google Places API returned #{response.code}" unless response.is_a?(Net::HTTPSuccess)
-
-      data = JSON.parse(response.body)
+      data = fetch_json(uri)
       unless %w[OK ZERO_RESULTS].include?(data["status"])
         raise Geocoding::Error, "Google Places API status: #{data['status']}"
       end
@@ -42,9 +36,6 @@ module Geocoding
     def self.details(place_id)
       raise Geocoding::Error, "place_id is required" if place_id.blank?
 
-      api_key = ENV.fetch("GOOGLE_PLACES_API_KEY") { ENV["GOOGLE_MAPS_API_KEY"] }
-      raise Geocoding::Error, "GOOGLE_PLACES_API_KEY is not configured" if api_key.blank?
-
       uri = URI(DETAILS_URL)
       uri.query = URI.encode_www_form(
         place_id: place_id,
@@ -52,10 +43,7 @@ module Geocoding
         key: api_key
       )
 
-      response = Net::HTTP.get_response(uri)
-      raise Geocoding::Error, "Google Places API returned #{response.code}" unless response.is_a?(Net::HTTPSuccess)
-
-      data = JSON.parse(response.body)
+      data = fetch_json(uri)
       raise Geocoding::Error, "Google Places API status: #{data['status']}" unless data["status"] == "OK"
 
       result = data["result"] || {}
@@ -71,6 +59,20 @@ module Geocoding
         source_url: result["url"].presence || "https://www.google.com/maps/place/?q=place_id:#{place_id}",
         photo_reference: photo_ref
       }
+    end
+
+    private_class_method def self.api_key
+      key = ENV.fetch("GOOGLE_PLACES_API_KEY") { ENV["GOOGLE_MAPS_API_KEY"] }
+      raise Geocoding::Error, "GOOGLE_PLACES_API_KEY is not configured" if key.blank?
+
+      key
+    end
+
+    private_class_method def self.fetch_json(uri)
+      response = Net::HTTP.get_response(uri)
+      raise Geocoding::Error, "Google Places API returned #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body)
     end
   end
 end

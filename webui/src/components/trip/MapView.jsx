@@ -7,7 +7,7 @@ import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/lib/api";
 import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
 import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
-import SpotPreviewModal from "@/components/trip/SpotPreviewModal";
+import SpotPreviewModal, { buildSpotCreatePayload } from "@/components/trip/SpotPreviewModal";
 
 const STAMP_TILT = -1.5;
 
@@ -290,18 +290,10 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
 
   const savePreviewSpotMutation = useMutation({
     mutationFn: () =>
-      apiPost(`/trips/${tripId}/spots`, {
-        spot: {
-          name: previewSpot.name,
-          address: previewSpot.address,
-          latitude: previewSpot.latitude,
-          longitude: previewSpot.longitude,
-          source_url: previewSpot.source_url,
-          source_provider: "google",
-          photo_reference: previewSpot.photo_reference,
-          category_ids: previewCategoryIds,
-        },
-      }),
+      apiPost(
+        `/trips/${tripId}/spots`,
+        buildSpotCreatePayload(previewSpot, { categoryIds: previewCategoryIds })
+      ),
     onSuccess: (createdSpot) => {
       setPreviewSpot(null);
       setPreviewUrl("");
