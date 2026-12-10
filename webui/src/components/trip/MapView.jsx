@@ -105,23 +105,15 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     e.preventDefault();
     const startX = e.clientX;
     const startWidth = panelWidth;
+    const getWidth = (clientX) =>
+      computeResizedWidth({ startX, startWidth, currentX: clientX });
 
     const onMouseMove = (moveEvent) => {
-      setPanelWidth(
-        computeResizedWidth({
-          startX,
-          startWidth,
-          currentX: moveEvent.clientX,
-        })
-      );
+      setPanelWidth(getWidth(moveEvent.clientX));
     };
 
     const onMouseUp = (upEvent) => {
-      const finalWidth = computeResizedWidth({
-        startX,
-        startWidth,
-        currentX: upEvent.clientX,
-      });
+      const finalWidth = getWidth(upEvent.clientX);
       setPanelWidth(finalWidth);
       if (typeof window !== "undefined") {
         window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(finalWidth));
