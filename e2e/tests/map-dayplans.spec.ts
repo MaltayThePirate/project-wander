@@ -179,7 +179,7 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(ryokanBtn).toHaveCSS("font-weight", "600");
   });
 
-  test("renders full-screen map with docked full-height Master Spots side panel", async ({
+  test("renders full-screen map with docked full-height Spots side panel", async ({
     page,
     authedMember,
   }) => {
@@ -225,7 +225,7 @@ test.describe("Map View and Day Plan assignment", () => {
     );
   });
 
-  test("collapses and expands the Master Spots side panel to reveal full-screen map", async ({
+  test("collapses and expands the Spots side panel to reveal full-screen map", async ({
     page,
     authedMember,
   }) => {
@@ -269,7 +269,7 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(panel.getByText("Senso-ji Temple")).toBeVisible();
   });
 
-  test("resizes Master Spots side panel width within min/max bounds via drag handle", async ({
+  test("resizes Spots side panel width within min/max bounds via drag handle", async ({
     page,
     authedMember,
   }) => {
