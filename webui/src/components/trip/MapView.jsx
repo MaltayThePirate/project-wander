@@ -570,10 +570,11 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "calc(100dvh - 120px)",
-        minHeight: "500px",
-        border: "1px solid var(--color-border)",
-        borderRadius: "14px",
+        width: "100%",
+        height: "100%",
+        flex: 1,
+        minHeight: 0,
+        borderTop: "1px solid var(--color-border)",
         overflow: "hidden",
         background: "#FFFFFF",
       }}
@@ -964,16 +965,151 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         )}
       </div>
 
-      {/* Map Canvas (fills remaining height) */}
-      <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
-        <div
-          ref={mapRef}
+      {/* Workspace: Docked Full-Height Master Spots Panel + Map Canvas */}
+      <div style={{ display: "flex", flex: 1, minHeight: 0, width: "100%" }}>
+        {/* Docked Full-Height Master Spots Side Panel */}
+        <aside
+          data-testid="master-spots-panel"
           style={{
-            width: "100%",
+            width: "340px",
+            flexShrink: 0,
             height: "100%",
-            background: "#F4EFE6",
+            overflowY: "auto",
+            borderRight: "1px solid var(--color-border)",
+            background: "#FFFFFF",
+            display: "flex",
+            flexDirection: "column",
           }}
-        />
+        >
+          <div
+            style={{
+              padding: "12px 16px",
+              borderBottom: "1px solid var(--color-border)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: "var(--font-fraunces), Georgia, serif",
+                fontSize: "15px",
+                fontWeight: 600,
+                color: "var(--color-ink)",
+              }}
+            >
+              Master Spots
+            </span>
+            <span
+              style={{
+                fontFamily: "var(--font-ibm-plex-mono), monospace",
+                fontSize: "11px",
+                color: "var(--color-muted)",
+              }}
+            >
+              {filteredSpots.length}
+            </span>
+          </div>
+
+          <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
+            {filteredSpots.length === 0 ? (
+              <div
+                style={{
+                  padding: "24px 12px",
+                  textAlign: "center",
+                  color: "var(--color-muted)",
+                  fontSize: "13px",
+                }}
+              >
+                No spots match the current filter.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                {filteredSpots.map((spot) => {
+                  const isSelected = spot.id === selectedSpotId;
+                  const isHovered = spot.id === hoveredSpotId;
+                  return (
+                    <button
+                      key={spot.id}
+                      type="button"
+                      onClick={() => setSelectedSpotId(spot.id)}
+                      onMouseEnter={() => setHoveredSpotId(spot.id)}
+                      onMouseLeave={() => setHoveredSpotId(null)}
+                      style={{
+                        textAlign: "left",
+                        width: "100%",
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: isSelected
+                          ? "1.5px solid var(--color-ink)"
+                          : "1px solid var(--color-border)",
+                        background: isSelected
+                          ? "var(--color-parchment)"
+                          : isHovered
+                          ? "#F9F7F3"
+                          : "#FFFFFF",
+                        cursor: "pointer",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "6px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontFamily: "var(--font-fraunces), Georgia, serif",
+                          fontSize: "14px",
+                          fontWeight: 600,
+                          color: "var(--color-ink)",
+                        }}
+                      >
+                        {spot.name}
+                      </div>
+                      {spot.categories && spot.categories.length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
+                          {spot.categories.map((cat) => (
+                            <StampBadge
+                              key={cat.id}
+                              label={cat.name}
+                              categoryColors={categoryColors}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {spot.note && (
+                        <div
+                          style={{
+                            fontSize: "12px",
+                            color: "var(--color-muted)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {spot.note}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* Map Canvas (fills remaining width & height) */}
+        <div
+          data-testid="map-canvas"
+          style={{ position: "relative", flex: 1, minWidth: 0, height: "100%", minHeight: 0 }}
+        >
+          <div
+            ref={mapRef}
+            style={{
+              width: "100%",
+              height: "100%",
+              background: "#F4EFE6",
+            }}
+          />
 
         {/* Hover Preview Card (positioned next to hovered pin, styled like side panel) */}
         {hoveredSpot && hoveredSpot.id !== selectedSpotId && hoveredPinPos && (
@@ -1511,6 +1647,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Spot Preview Pop-up */}
