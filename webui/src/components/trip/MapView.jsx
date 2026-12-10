@@ -8,6 +8,13 @@ import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
 import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
 import SpotPreviewModal, { buildSpotCreatePayload } from "@/components/trip/SpotPreviewModal";
+import {
+  DEFAULT_PANEL_WIDTH,
+  clampPanelWidth,
+  computeResizedWidth,
+} from "@/lib/panelResize";
+
+const PANEL_WIDTH_STORAGE_KEY = "wander:master-spots-panel-width";
 
 const STAMP_TILT = -1.5;
 
@@ -79,6 +86,50 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   const [noteDraft, setNoteDraft] = useState("");
   const [showCatPicker, setShowCatPicker] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+
+  // Resizable Master Spots side panel width
+  const [panelWidth, setPanelWidth] = useState(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY);
+      if (saved !== null) {
+        return clampPanelWidth(Number(saved));
+      }
+    }
+    return DEFAULT_PANEL_WIDTH;
+  });
+
+  const handleResizeMouseDown = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = panelWidth;
+
+    const onMouseMove = (moveEvent) => {
+      setPanelWidth(
+        computeResizedWidth({
+          startX,
+          startWidth,
+          currentX: moveEvent.clientX,
+        })
+      );
+    };
+
+    const onMouseUp = (upEvent) => {
+      const finalWidth = computeResizedWidth({
+        startX,
+        startWidth,
+        currentX: upEvent.clientX,
+      });
+      setPanelWidth(finalWidth);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(finalWidth));
+      }
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
 
   const categoriesQuery = useQuery({
     queryKey: ["trip", tripId, "categories"],
@@ -971,7 +1022,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         <aside
           data-testid="master-spots-panel"
           style={{
-            width: "340px",
+            width: `${panelWidth}px`,
             flexShrink: 0,
             height: "100%",
             overflowY: "auto",
@@ -1008,12 +1059,12 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                 color: "var(--color-muted)",
               }}
             >
-              {filteredSpots.length}
+              {visibleSpots.length}
             </span>
           </div>
 
           <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
-            {filteredSpots.length === 0 ? (
+            {visibleSpots.length === 0 ? (
               <div
                 style={{
                   padding: "24px 12px",
@@ -1026,7 +1077,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {filteredSpots.map((spot) => {
+                {visibleSpots.map((spot) => {
                   const isSelected = spot.id === selectedSpotId;
                   const isHovered = spot.id === hoveredSpotId;
                   return (
@@ -1096,6 +1147,22 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             )}
           </div>
         </aside>
+
+        {/* Draggable Resize Handle */}
+        <div
+          data-testid="panel-resize-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize Master Spots panel"
+          onMouseDown={handleResizeMouseDown}
+          style={{
+            width: "6px",
+            flexShrink: 0,
+            cursor: "col-resize",
+            background: "transparent",
+            zIndex: 10,
+          }}
+        />
 
         {/* Map Canvas (fills remaining width & height) */}
         <div
