@@ -170,7 +170,6 @@ export default function TripHomePage() {
                   alignItems: "center",
                   gap: "12px",
                   padding: "8px 16px",
-                  borderBottom: "1px solid var(--color-border)",
                 }
               : {
                   display: "flex",
