@@ -129,19 +129,57 @@ export default function TripHomePage() {
     addSpotMutation.mutate(spotUrl.trim());
   };
 
+  const isMapView = view === "map";
+
   return (
-    <div style={{ padding: "28px 24px 60px", fontFamily: "var(--font-inter), sans-serif" }}>
-      <div style={{ maxWidth: "1040px", margin: "0 auto" }}>
+    <div
+      style={
+        isMapView
+          ? {
+              height: "100dvh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              fontFamily: "var(--font-inter), sans-serif",
+            }
+          : { padding: "28px 24px 60px", fontFamily: "var(--font-inter), sans-serif" }
+      }
+    >
+      <div
+        style={
+          isMapView
+            ? {
+                width: "100%",
+                flex: 1,
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+                position: "relative",
+              }
+            : { maxWidth: "1040px", margin: "0 auto" }
+        }
+      >
         {/* Header */}
         <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-end",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "16px",
-          }}
+          style={
+            isMapView
+              ? {
+                  flexShrink: 0,
+                  display: "flex",
+                  justifyContent: "flex-start",
+                  alignItems: "center",
+                  gap: "12px",
+                  padding: "8px 16px",
+                }
+              : {
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-end",
+                  flexWrap: "wrap",
+                  gap: "12px",
+                  marginBottom: "16px",
+                }
+          }
         >
           <div>
             <div
@@ -250,7 +288,14 @@ export default function TripHomePage() {
         )}
 
         {view === "map" ? (
-          <div style={{ marginTop: "16px" }}>
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              width: "100%",
+              display: "flex",
+            }}
+          >
             <MapView trip={trip} spots={spots} />
           </div>
         ) : (
