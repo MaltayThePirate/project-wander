@@ -6,6 +6,7 @@ import { Home, X, Plus, Check, MoreHorizontal, Trash2 } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/lib/api";
 import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
+import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
 import SpotPreviewModal from "@/components/trip/SpotPreviewModal";
 
 const STAMP_TILT = -1.5;
@@ -285,7 +286,13 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     mutationFn: () =>
       apiPost(`/trips/${tripId}/spots`, {
         spot: {
+          name: previewSpot.name,
+          address: previewSpot.address,
+          latitude: previewSpot.latitude,
+          longitude: previewSpot.longitude,
           source_url: previewSpot.source_url,
+          source_provider: "google",
+          photo_reference: previewSpot.photo_reference,
           category_ids: previewCategoryIds,
         },
       }),
@@ -788,8 +795,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             )}
           </div>
 
-          <form
-            onSubmit={handleQuickAddSubmit}
+          <div
             style={{
               display: "flex",
               gap: "8px",
@@ -798,40 +804,17 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               alignItems: "center",
             }}
           >
-            <input
-              ref={quickAddInputRef}
-              value={quickAddUrl}
-              onChange={(e) => setQuickAddUrl(e.target.value)}
-              placeholder="Paste a Google or Apple Maps link to add a Spot"
-              disabled={quickAddMutation.isPending}
-              style={{
-                flex: 1,
-                border: "1.5px dashed var(--color-border)",
-                borderRadius: "8px",
-                padding: "6px 10px",
-                fontFamily: "var(--font-inter), sans-serif",
-                fontSize: "12.5px",
-                color: "var(--color-ink)",
-                background: "#FAF7F1",
+            <PlaceSearchInput
+              placeholder="Search for a place or address..."
+              onSelectPlace={(details) => {
+                setQuickAddError(null);
+                setPreviewError(null);
+                setPreviewSpot(details);
+                setPreviewUrl(details?.source_url || "");
+                setPreviewCategoryIds([]);
               }}
             />
-            <button
-              type="submit"
-              disabled={quickAddMutation.isPending || !quickAddUrl.trim()}
-              style={{
-                border: "1.5px solid var(--color-ink)",
-                borderRadius: "8px",
-                padding: "6px 14px",
-                background: "var(--color-ink)",
-                color: "#FFFFFF",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                cursor: quickAddMutation.isPending ? "wait" : "pointer",
-              }}
-            >
-              Add
-            </button>
-          </form>
+          </div>
         </div>
 
         {/* Quick-Add Error */}

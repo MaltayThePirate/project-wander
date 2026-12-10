@@ -66,7 +66,13 @@ export default function SpotPreviewModal({
     mutationFn: () =>
       apiPost(`/trips/${tripId}/spots`, {
         spot: {
+          name: previewSpot.name,
+          address: previewSpot.address,
+          latitude: previewSpot.latitude,
+          longitude: previewSpot.longitude,
           source_url: previewSpot.source_url,
+          source_provider: "google",
+          photo_reference: previewSpot.photo_reference,
           category_ids: selectedCategoryIds,
           note: note.trim(),
         },

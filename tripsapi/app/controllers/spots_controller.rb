@@ -8,61 +8,24 @@ class SpotsController < ApplicationController
     render json: { error: "Trip not found" }, status: :not_found
   end
 
-  def preview
-    Trip.find(params[:trip_id])
-    url = params[:source_url].presence || params.dig(:spot, :source_url)
-
-    provider = Spot.detect_provider(url)
-    if provider == :unknown
-      return render json: { error: "Unable to find the spot. The link must be a Google Maps link" },
-                    status: :unprocessable_entity
-    end
-
-    result = case provider
-    when :google then Geocoding::GoogleMaps.geocode(url)
-    when :apple then Geocoding::AppleMaps.geocode(url)
-    end
-
-    render json: {
-      name: result.name,
-      address: result.address,
-      latitude: result.latitude,
-      longitude: result.longitude,
-      photo_reference: result.photo_reference,
-      source_url: url
-    }, status: :ok
-  rescue ActiveRecord::RecordNotFound
-    render json: { error: "Trip not found" }, status: :not_found
-  rescue Geocoding::Error => e
-    render json: { error: "Unable to find the spot. The link must be a Google Maps link" },
-           status: :unprocessable_entity
-  end
-
   def create
     trip = Trip.find(params[:trip_id])
-    url = spot_params[:source_url]
 
-    provider = Spot.detect_provider(url)
-    if provider == :unknown
-      return render json: { error: "Not a recognized Google or Apple Maps link" },
-                     status: :unprocessable_entity
-    end
-
-    result = case provider
-    when :google then Geocoding::GoogleMaps.geocode(url)
-    when :apple then Geocoding::AppleMaps.geocode(url)
+    lat = spot_params[:latitude]
+    lng = spot_params[:longitude]
+    location = if lat.present? && lng.present?
+      RGeo::Geographic.spherical_factory(srid: 4326).point(lng.to_f, lat.to_f)
     end
 
     spot = trip.spots.new(
       user: current_user,
-      name: result.name,
-      address: result.address,
-      source_url: url,
-      source_provider: provider.to_s,
+      name: spot_params[:name],
+      address: spot_params[:address],
+      source_url: spot_params[:source_url],
+      source_provider: spot_params[:source_provider].presence || "google",
       note: spot_params[:note],
-      photo_reference: result.photo_reference,
-      location: RGeo::Geographic.spherical_factory(srid: 4326)
-                  .point(result.longitude, result.latitude)
+      photo_reference: spot_params[:photo_reference],
+      location: location
     )
 
     if spot.save
@@ -73,9 +36,6 @@ class SpotsController < ApplicationController
     end
   rescue ActiveRecord::RecordNotFound
     render json: { error: "Trip not found" }, status: :not_found
-  rescue Geocoding::Error => e
-    render json: { error: "Could not geocode that link: #{e.message}" },
-           status: :unprocessable_entity
   end
 
   def photo
@@ -149,7 +109,17 @@ class SpotsController < ApplicationController
   end
 
   def spot_params
-    params.require(:spot).permit(:source_url, :note, category_ids: [])
+    params.require(:spot).permit(
+      :name,
+      :address,
+      :latitude,
+      :longitude,
+      :source_url,
+      :source_provider,
+      :photo_reference,
+      :note,
+      category_ids: []
+    )
   end
 
   def spot_json(spot)
