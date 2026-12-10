@@ -1185,8 +1185,8 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                           {spot.categories.map((cat) => (
                             <StampBadge
-                              key={cat.id}
-                              label={cat.name}
+                              key={cat.id ?? cat.name ?? cat}
+                              label={typeof cat === "string" ? cat : cat.name}
                               categoryColors={categoryColors}
                             />
                           ))}
