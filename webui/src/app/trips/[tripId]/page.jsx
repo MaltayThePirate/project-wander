@@ -149,28 +149,44 @@ export default function TripHomePage() {
         style={
           isMapView
             ? {
-                maxWidth: "1040px",
                 width: "100%",
-                margin: "0 auto",
-                padding: "16px 24px 0",
                 flex: 1,
                 minHeight: 0,
                 display: "flex",
                 flexDirection: "column",
+                position: "relative",
               }
             : { maxWidth: "1040px", margin: "0 auto" }
         }
       >
         {/* Header */}
         <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-end",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "16px",
-          }}
+          style={
+            isMapView
+              ? {
+                  position: "fixed",
+                  top: "12px",
+                  left: "12px",
+                  zIndex: 20,
+                  background: "rgba(255, 255, 255, 0.94)",
+                  backdropFilter: "blur(6px)",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "10px",
+                  padding: "8px 12px",
+                  boxShadow: "0 2px 10px rgba(0, 0, 0, 0.12)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                }
+              : {
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-end",
+                  flexWrap: "wrap",
+                  gap: "12px",
+                  marginBottom: "16px",
+                }
+          }
         >
           <div>
             <div
@@ -283,8 +299,7 @@ export default function TripHomePage() {
             style={{
               flex: 1,
               minHeight: 0,
-              width: "100vw",
-              marginLeft: "calc(50% - 50vw)",
+              width: "100%",
               display: "flex",
             }}
           >

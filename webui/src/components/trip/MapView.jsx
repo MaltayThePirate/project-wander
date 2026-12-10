@@ -632,88 +632,6 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         background: "#FFFFFF",
       }}
     >
-      {/* Legend Bar (above map) */}
-      <div
-        style={{
-          display: "flex",
-          gap: "16px",
-          flexWrap: "wrap",
-          fontSize: "12px",
-          color: "var(--color-muted)",
-          alignItems: "center",
-          padding: "7px 16px",
-          borderTop: "1px solid var(--color-border)",
-          borderBottom: "1px solid var(--color-border)",
-          background: "#FAF7F1",
-          flex: "none",
-        }}
-      >
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-          <span
-            style={{
-              width: "11px",
-              height: "11px",
-              borderRadius: "50%",
-              background: "#1F2E35",
-              display: "inline-block",
-            }}
-          />
-          On my plan for this day
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-          <span
-            style={{
-              width: "11px",
-              height: "11px",
-              borderRadius: "50%",
-              background: "#A99F8B",
-              display: "inline-block",
-            }}
-          />
-          On my plan for another day
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-          <span
-            style={{
-              width: "11px",
-              height: "11px",
-              borderRadius: "50%",
-              background: "#FAF7F1",
-              border: "2px solid #1F2E35",
-              display: "inline-block",
-            }}
-          />
-          Not on my plan
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-          <span
-            style={{
-              width: "11px",
-              height: "11px",
-              borderRadius: "3px",
-              background: "#1F2E35",
-              display: "inline-block",
-            }}
-          />
-          Active Accommodation
-        </span>
-        {hasOverlap && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-            <span
-              style={{
-                width: "11px",
-                height: "11px",
-                borderRadius: "3px",
-                background: "#FFFFFF",
-                border: "1.5px dashed #8A8270",
-                display: "inline-block",
-              }}
-            />
-            Other Accommodation on this date
-          </span>
-        )}
-      </div>
-
       {/* Workspace: Docked Full-Height Master Spots Panel + Map Canvas */}
       <div style={{ display: "flex", flex: 1, minHeight: 0, width: "100%" }}>
         {/* Docked Full-Height Master Spots Side Panel */}
@@ -752,51 +670,6 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               Spots
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div
-                role="group"
-                aria-label="Group by"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "6px",
-                  overflow: "hidden",
-                  fontSize: "11px",
-                  fontFamily: "var(--font-ibm-plex-mono), monospace",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setGroupBy("category")}
-                  aria-pressed={groupBy === "category"}
-                  style={{
-                    padding: "3px 8px",
-                    border: "none",
-                    cursor: "pointer",
-                    background: groupBy === "category" ? "var(--color-ink)" : "transparent",
-                    color: groupBy === "category" ? "#FFFFFF" : "var(--color-muted)",
-                    fontWeight: groupBy === "category" ? 600 : 400,
-                  }}
-                >
-                  Category
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGroupBy("day")}
-                  aria-pressed={groupBy === "day"}
-                  style={{
-                    padding: "3px 8px",
-                    border: "none",
-                    borderLeft: "1px solid var(--color-border)",
-                    cursor: "pointer",
-                    background: groupBy === "day" ? "var(--color-ink)" : "transparent",
-                    color: groupBy === "day" ? "#FFFFFF" : "var(--color-muted)",
-                    fontWeight: groupBy === "day" ? 600 : 400,
-                  }}
-                >
-                  Day
-                </button>
-              </div>
               <span
                 style={{
                   fontFamily: "var(--font-ibm-plex-mono), monospace",
@@ -874,8 +747,8 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                     border: isSelected
                       ? "1.5px solid var(--color-ink)"
                       : "1.5px solid var(--color-border)",
-                    borderRadius: "9999px",
-                    padding: "3px 10px",
+                    borderRadius: "10px",
+                    padding: "4px 10px",
                     background: isSelected ? "var(--color-ink)" : "#FFFFFF",
                     color: isSelected ? "#FFFFFF" : "var(--color-ink)",
                     fontFamily: "var(--font-inter), sans-serif",
@@ -883,9 +756,22 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                     fontWeight: 600,
                     cursor: "pointer",
                     whiteSpace: "nowrap",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    lineHeight: 1.15,
                   }}
                 >
-                  {`Day ${idx + 1}`}
+                  <span>{`Day ${idx + 1}`}</span>
+                  <span
+                    style={{
+                      fontSize: "10px",
+                      fontWeight: 400,
+                      opacity: isSelected ? 0.85 : 0.7,
+                    }}
+                  >
+                    {formattedDates[idx]}
+                  </span>
                 </button>
               );
             })}
@@ -950,6 +836,61 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
           )}
 
           <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
+            {selectedDateIdx === null && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-start",
+                  marginBottom: "8px",
+                }}
+              >
+                <div
+                  role="group"
+                  aria-label="Group by"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    border: "1px solid var(--color-border)",
+                    borderRadius: "6px",
+                    overflow: "hidden",
+                    fontSize: "11px",
+                    fontFamily: "var(--font-ibm-plex-mono), monospace",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setGroupBy("category")}
+                    aria-pressed={groupBy === "category"}
+                    style={{
+                      padding: "3px 8px",
+                      border: "none",
+                      cursor: "pointer",
+                      background: groupBy === "category" ? "var(--color-ink)" : "transparent",
+                      color: groupBy === "category" ? "#FFFFFF" : "var(--color-muted)",
+                      fontWeight: groupBy === "category" ? 600 : 400,
+                    }}
+                  >
+                    Category
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGroupBy("day")}
+                    aria-pressed={groupBy === "day"}
+                    style={{
+                      padding: "3px 8px",
+                      border: "none",
+                      borderLeft: "1px solid var(--color-border)",
+                      cursor: "pointer",
+                      background: groupBy === "day" ? "var(--color-ink)" : "transparent",
+                      color: groupBy === "day" ? "#FFFFFF" : "var(--color-muted)",
+                      fontWeight: groupBy === "day" ? 600 : 400,
+                    }}
+                  >
+                    Day
+                  </button>
+                </div>
+              </div>
+            )}
             {visibleSpots.length === 0 ? (
               <div
                 style={{
@@ -1157,6 +1098,95 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               background: "#F4EFE6",
             }}
           />
+
+          {/* Anchored Map Legend */}
+          <div
+            data-testid="map-legend"
+            style={{
+              position: "absolute",
+              bottom: "12px",
+              left: "12px",
+              zIndex: 10,
+              display: "flex",
+              gap: "12px",
+              flexWrap: "wrap",
+              fontSize: "11px",
+              color: "var(--color-muted)",
+              alignItems: "center",
+              padding: "6px 10px",
+              border: "1px solid var(--color-border)",
+              borderRadius: "8px",
+              background: "rgba(250, 247, 241, 0.94)",
+              backdropFilter: "blur(4px)",
+              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+              maxWidth: "calc(100% - 24px)",
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "50%",
+                  background: "#1F2E35",
+                  display: "inline-block",
+                }}
+              />
+              On my plan for this day
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "50%",
+                  background: "#A99F8B",
+                  display: "inline-block",
+                }}
+              />
+              On my plan for another day
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "50%",
+                  background: "#FAF7F1",
+                  border: "2px solid #1F2E35",
+                  display: "inline-block",
+                }}
+              />
+              Not on my plan
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "3px",
+                  background: "#1F2E35",
+                  display: "inline-block",
+                }}
+              />
+              Active Accommodation
+            </span>
+            {hasOverlap && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <span
+                  style={{
+                    width: "10px",
+                    height: "10px",
+                    borderRadius: "3px",
+                    background: "#FFFFFF",
+                    border: "1.5px dashed #8A8270",
+                    display: "inline-block",
+                  }}
+                />
+                Other Accommodation on this date
+              </span>
+            )}
+          </div>
 
         {/* Hover Preview Card (positioned next to hovered pin, styled like side panel) */}
         {hoveredSpot && hoveredSpot.id !== selectedSpotId && hoveredPinPos && (
