@@ -129,9 +129,38 @@ export default function TripHomePage() {
     addSpotMutation.mutate(spotUrl.trim());
   };
 
+  const isMapView = view === "map";
+
   return (
-    <div style={{ padding: "28px 24px 60px", fontFamily: "var(--font-inter), sans-serif" }}>
-      <div style={{ maxWidth: "1040px", margin: "0 auto" }}>
+    <div
+      style={
+        isMapView
+          ? {
+              height: "100dvh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              fontFamily: "var(--font-inter), sans-serif",
+            }
+          : { padding: "28px 24px 60px", fontFamily: "var(--font-inter), sans-serif" }
+      }
+    >
+      <div
+        style={
+          isMapView
+            ? {
+                maxWidth: "1040px",
+                width: "100%",
+                margin: "0 auto",
+                padding: "16px 24px 0",
+                flex: 1,
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+              }
+            : { maxWidth: "1040px", margin: "0 auto" }
+        }
+      >
         {/* Header */}
         <div
           style={{
@@ -250,7 +279,15 @@ export default function TripHomePage() {
         )}
 
         {view === "map" ? (
-          <div style={{ marginTop: "16px" }}>
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              width: "100vw",
+              marginLeft: "calc(50% - 50vw)",
+              display: "flex",
+            }}
+          >
             <MapView trip={trip} spots={spots} />
           </div>
         ) : (

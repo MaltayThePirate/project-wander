@@ -177,4 +177,50 @@ test.describe("Map View and Day Plan assignment", () => {
     // Verify Shibuya Ryokan button is now active (font-weight 600 / selected border)
     await expect(ryokanBtn).toHaveCSS("font-weight", "600");
   });
+
+  test("renders full-screen map with docked full-height Master Spots side panel", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Tokyo Fullscreen",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            { name: "Senso-ji Temple", category_names: ["Culture"] },
+            { name: "Tsukiji Market", category_names: ["Food"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    const panel = page.getByTestId("master-spots-panel");
+    const mapCanvas = page.getByTestId("map-canvas");
+
+    await expect(panel).toBeVisible();
+    await expect(mapCanvas).toBeVisible();
+    await expect(panel.getByText("Senso-ji Temple")).toBeVisible();
+    await expect(panel.getByText("Tsukiji Market")).toBeVisible();
+
+    const viewport = page.viewportSize()!;
+    const panelBox = (await panel.boundingBox())!;
+    const mapBox = (await mapCanvas.boundingBox())!;
+
+    // Panel and map are docked side-by-side at equal full height
+    expect(panelBox.height).toBeGreaterThanOrEqual(400);
+    expect(Math.abs(panelBox.height - mapBox.height)).toBeLessThanOrEqual(2);
+    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(mapBox.x + 2);
+
+    // Combined width spans the full viewport width
+    expect(panelBox.width + mapBox.width).toBeGreaterThanOrEqual(
+      viewport.width - 2
+    );
+  });
 });
