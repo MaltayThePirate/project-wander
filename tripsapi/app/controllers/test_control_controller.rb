@@ -102,8 +102,9 @@ class TestControlController < ApplicationController
       name: a[:name],
       start_date: a[:start_date],
       end_date: a[:end_date],
-      original_address: a[:address] || "Tokyo, Japan",
-      location: "POINT(#{lng} #{lat})"
+      address: a[:address] || "Tokyo, Japan",
+      latitude: lat,
+      longitude: lng
     )
   end
 end

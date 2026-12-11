@@ -829,7 +829,7 @@ test.describe("Map View and Day Plan assignment", () => {
     // Assign "Day 2 Spot" to Day 2 via the UI so it becomes "other-day" when Day 1 is selected
     await page.getByTestId("master-spots-panel").getByText("Day 2 Spot").first().click();
     await page.getByRole("button", { name: /Day 2 Jun/i }).click();
-    await page.getByRole("button", { name: /Add to Day 2/i }).click();
+    await page.getByRole("button", { name: /Add to .*Jun 2/i }).click();
 
     // Switch to Day 1
     await page.getByRole("button", { name: /Day 1 Jun/i }).click();
@@ -912,20 +912,38 @@ test.describe("Map View and Day Plan assignment", () => {
 
     await expect
       .poll(async () => {
-        const markers = await getCapturedSvgMarkers(page);
-        return markers.some(
-          (m) =>
-            m.svg.includes('fill="#6366F1"') || m.svg.includes('fill="#4F46E5"')
-        );
+        return page.evaluate(() => {
+          const markers =
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{
+                  icon?: { fillColor?: string; strokeColor?: string };
+                }>;
+              }
+            ).__capturedMarkers || [];
+          return markers.some(
+            (m) =>
+              m.icon?.fillColor === "#6366F1" || m.icon?.fillColor === "#4F46E5"
+          );
+        });
       })
       .toBe(true);
 
-    const markers = await getCapturedSvgMarkers(page);
-    const accomPin = markers.find(
-      (m) =>
-        m.svg.includes('fill="#6366F1"') || m.svg.includes('fill="#4F46E5"')
-    );
+    const accomPin = await page.evaluate(() => {
+      const markers =
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{
+              icon?: { fillColor?: string; strokeColor?: string; path?: string };
+            }>;
+          }
+        ).__capturedMarkers || [];
+      return markers.find(
+        (m) =>
+          m.icon?.fillColor === "#6366F1" || m.icon?.fillColor === "#4F46E5"
+      );
+    });
     expect(accomPin).toBeDefined();
-    expect(accomPin!.svg).toContain('stroke="#FFFFFF"');
+    expect(accomPin!.icon!.strokeColor).toBe("#FFFFFF");
   });
 });
