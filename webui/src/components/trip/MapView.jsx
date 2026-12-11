@@ -549,14 +549,20 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
           : spot.categories[0];
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
+      const isActivePin = isSelected || isHovered;
+      const isGreyedOut = status === "other-day" && !isActivePin;
+      const pinFill = isGreyedOut ? "#94A3B8" : catColor;
       const radius = isSelected ? 15 : isHovered ? 13 : 11;
       const strokeWidth = isSelected ? 3 : 2.5;
-      const strokeColor = isSelected ? "#0F172A" : "#FFFFFF";
-      const opacity = status === "other-day" ? 0.45 : 1;
-      const pad = 6;
+      const strokeColor = isActivePin ? "#0F172A" : "#FFFFFF";
+      const opacity = isGreyedOut ? 0.85 : 1;
+      const pad = isActivePin ? 10 : 6;
       const svgSize = (radius + strokeWidth + pad) * 2;
       const center = svgSize / 2;
       const glyphRadius = isSelected ? 4.5 : 3.5;
+      const haloMarkup = isActivePin
+        ? `<circle data-pin-halo="true" cx="${center}" cy="${center}" r="${radius + (isSelected ? 5 : 4)}" fill="none" stroke="#0F172A" stroke-opacity="${isSelected ? 0.28 : 0.18}" stroke-width="${isSelected ? 4 : 3}" />`
+        : "";
 
       const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgSize}" height="${svgSize}" viewBox="0 0 ${svgSize} ${svgSize}">
         <defs>
@@ -564,8 +570,9 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.25" />
           </filter>
         </defs>
+        ${haloMarkup}
         <g opacity="${opacity}" filter="url(#pin-shadow)">
-          <circle cx="${center}" cy="${center}" r="${radius}" fill="${catColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
+          <circle cx="${center}" cy="${center}" r="${radius}" fill="${pinFill}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
           <circle cx="${center}" cy="${center}" r="${glyphRadius}" fill="#FFFFFF" />
         </g>
       </svg>`;
