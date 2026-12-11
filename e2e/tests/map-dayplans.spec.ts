@@ -382,4 +382,117 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(panel.getByTestId("spot-group-ideas")).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas").getByText("Maybe Kyoto?")).toBeVisible();
   });
+
+  test("mounts Google Maps with muted, low-clutter custom map style", async ({
+    page,
+    authedMember,
+  }) => {
+    await page.addInitScript(() => {
+      class MockMap {
+        constructor(_el: HTMLElement, options: Record<string, unknown>) {
+          (window as unknown as { __capturedMapOptions?: Record<string, unknown> }).__capturedMapOptions = options;
+        }
+        addListener() {}
+        getCenter() {
+          return { lat: () => 35.6762, lng: () => 139.6503 };
+        }
+        panTo() {}
+        fitBounds() {}
+        setOptions() {}
+        getBounds() {
+          return null;
+        }
+        getZoom() {
+          return 13;
+        }
+        setZoom() {}
+      }
+      class MockOverlayView {
+        setMap() {}
+        getProjection() {
+          return {
+            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
+          };
+        }
+      }
+      (window as unknown as { google: unknown }).google = {
+        maps: {
+          Map: MockMap,
+          OverlayView: MockOverlayView,
+          Marker: class {
+            setMap() {}
+            addListener() {}
+          },
+          SymbolPath: { CIRCLE: 0 },
+          LatLngBounds: class {
+            extend() {}
+            isEmpty() {
+              return true;
+            }
+          },
+          ControlPosition: {},
+          event: { addListener: () => {} },
+          places: {
+            AutocompleteService: class {
+              getPlacePredictions() {}
+            },
+            AutocompleteSessionToken: class {},
+            PlacesService: class {},
+          },
+          Size: class {},
+          Point: class {},
+        },
+      };
+    });
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Styled Map Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [{ name: "Senso-ji Temple", category_names: ["Culture"] }],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    const mapOptions = await page.evaluate(
+      () => (window as unknown as { __capturedMapOptions?: { styles?: Array<{ featureType?: string; elementType?: string; stylers?: Array<Record<string, unknown>> }> } }).__capturedMapOptions
+    );
+
+    expect(mapOptions).toBeDefined();
+    expect(Array.isArray(mapOptions?.styles)).toBe(true);
+
+    const styles = mapOptions!.styles!;
+    const hasStyler = (
+      featureType: string,
+      elementType: string | undefined,
+      key: string,
+      value: unknown
+    ) =>
+      styles.some(
+        (rule) =>
+          rule.featureType === featureType &&
+          (elementType === undefined || rule.elementType === elementType) &&
+          rule.stylers?.some((s) => s[key] === value)
+      );
+
+    // Base land #EFEFE9
+    expect(hasStyler("landscape", "geometry", "color", "#EFEFE9")).toBe(true);
+    // Parks #D4E4D1
+    expect(hasStyler("poi.park", "geometry", "color", "#D4E4D1")).toBe(true);
+    // Water #C5D9E8
+    expect(hasStyler("water", "geometry", "color", "#C5D9E8")).toBe(true);
+    // Clean white arterial roads #FFFFFF / #D0D0C8
+    expect(hasStyler("road.arterial", "geometry.fill", "color", "#FFFFFF")).toBe(true);
+    expect(hasStyler("road.arterial", "geometry.stroke", "color", "#D0D0C8")).toBe(true);
+    // Commercial POIs hidden
+    expect(hasStyler("poi.business", undefined, "visibility", "off")).toBe(true);
+  });
 });
