@@ -19,6 +19,68 @@ const PANEL_WIDTH_STORAGE_KEY = "wander:master-spots-panel-width";
 
 const STAMP_TILT = -1.5;
 
+const MUTED_MAP_STYLE = [
+  {
+    featureType: "landscape",
+    elementType: "geometry",
+    stylers: [{ color: "#EFEFE9" }],
+  },
+  {
+    featureType: "poi.park",
+    elementType: "geometry",
+    stylers: [{ color: "#D4E4D1" }],
+  },
+  {
+    featureType: "water",
+    elementType: "geometry",
+    stylers: [{ color: "#C5D9E8" }],
+  },
+  {
+    featureType: "road.arterial",
+    elementType: "geometry.fill",
+    stylers: [{ color: "#FFFFFF" }],
+  },
+  {
+    featureType: "road.arterial",
+    elementType: "geometry.stroke",
+    stylers: [{ color: "#D0D0C8" }],
+  },
+  {
+    featureType: "road.highway",
+    elementType: "geometry.fill",
+    stylers: [{ color: "#FFFFFF" }],
+  },
+  {
+    featureType: "road.highway",
+    elementType: "geometry.stroke",
+    stylers: [{ color: "#D0D0C8" }],
+  },
+  {
+    featureType: "road.local",
+    elementType: "geometry.fill",
+    stylers: [{ color: "#FFFFFF" }],
+  },
+  {
+    featureType: "road",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#3F3F3C" }],
+  },
+  {
+    featureType: "administrative.neighborhood",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#4A4A46" }],
+  },
+  {
+    featureType: "transit",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#4A4A46" }],
+  },
+  {
+    featureType: "poi.business",
+    stylers: [{ visibility: "off" }],
+  },
+];
+
 export function StampBadge({ label, categoryColors }) {
   const color = categoryColors[label] || "#2B6E6E";
   return (
@@ -438,6 +500,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       zoom: 13,
       disableDefaultUI: false,
       gestureHandling: "greedy",
+      styles: MUTED_MAP_STYLE,
     });
 
     mapInstance.addListener("click", () => {
