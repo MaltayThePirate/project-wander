@@ -549,29 +549,31 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
           : spot.categories[0];
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
-      let fillColor = "#FAF7F1";
-      let fillOpacity = 1;
-      let strokeColor = catColor;
-      let strokeWeight = isSelected ? 3 : 2.5;
-      if (status === "on-day") {
-        fillColor = catColor;
-        fillOpacity = 1;
-        strokeWeight = 0;
-      } else if (status === "other-day") {
-        fillColor = catColor;
-        fillOpacity = 0.45;
-        strokeWeight = 0;
-      }
+      const radius = isSelected ? 15 : isHovered ? 13 : 11;
+      const strokeWidth = isSelected ? 3 : 2.5;
+      const strokeColor = isSelected ? "#0F172A" : "#FFFFFF";
+      const opacity = status === "other-day" ? 0.45 : 1;
+      const pad = 6;
+      const svgSize = (radius + strokeWidth + pad) * 2;
+      const center = svgSize / 2;
+      const glyphRadius = isSelected ? 4.5 : 3.5;
 
-      const scale = isSelected ? 12 : isHovered ? 10.5 : 8;
+      const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgSize}" height="${svgSize}" viewBox="0 0 ${svgSize} ${svgSize}">
+        <defs>
+          <filter id="pin-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.25" />
+          </filter>
+        </defs>
+        <g opacity="${opacity}" filter="url(#pin-shadow)">
+          <circle cx="${center}" cy="${center}" r="${radius}" fill="${catColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
+          <circle cx="${center}" cy="${center}" r="${glyphRadius}" fill="#FFFFFF" />
+        </g>
+      </svg>`;
 
       const svgIcon = {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        fillColor,
-        fillOpacity,
-        strokeColor,
-        strokeWeight,
-        scale,
+        url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(pinSvg)}`,
+        scaledSize: new window.google.maps.Size(svgSize, svgSize),
+        anchor: new window.google.maps.Point(center, center),
       };
 
       const marker = new window.google.maps.Marker({

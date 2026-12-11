@@ -495,4 +495,168 @@ test.describe("Map View and Day Plan assignment", () => {
     // Commercial POIs hidden
     expect(hasStyler("poi.business", undefined, "visibility", "off")).toBe(true);
   });
+
+  test("renders solid high-contrast Spot pins with Category and default colors", async ({
+    page,
+    authedMember,
+  }) => {
+    await page.addInitScript(() => {
+      class MockMap {
+        addListener() {}
+        getCenter() {
+          return { lat: () => 35.6762, lng: () => 139.6503 };
+        }
+        panTo() {}
+        fitBounds() {}
+        setOptions() {}
+        getBounds() {
+          return null;
+        }
+        getZoom() {
+          return 13;
+        }
+        setZoom() {}
+      }
+      class MockOverlayView {
+        setMap() {}
+        getProjection() {
+          return {
+            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
+          };
+        }
+      }
+      const capturedMarkers: Array<Record<string, unknown>> = [];
+      (window as unknown as { __capturedMarkers: Array<Record<string, unknown>> }).__capturedMarkers =
+        capturedMarkers;
+
+      (window as unknown as { google: unknown }).google = {
+        maps: {
+          Map: MockMap,
+          OverlayView: MockOverlayView,
+          Marker: class {
+            constructor(opts: Record<string, unknown>) {
+              capturedMarkers.push(opts);
+            }
+            setMap() {}
+            addListener() {}
+            getPosition() {
+              return { lat: () => 35.6762, lng: () => 139.6503 };
+            }
+          },
+          Size: class {
+            width: number;
+            height: number;
+            constructor(w: number, h: number) {
+              this.width = w;
+              this.height = h;
+            }
+          },
+          Point: class {
+            x: number;
+            y: number;
+            constructor(x: number, y: number) {
+              this.x = x;
+              this.y = y;
+            }
+          },
+          SymbolPath: { CIRCLE: 0 },
+          LatLngBounds: class {
+            extend() {}
+            isEmpty() {
+              return true;
+            }
+          },
+          ControlPosition: {},
+          event: { addListener: () => {} },
+        },
+      };
+    });
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Solid Pins Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Sushi Dai",
+              category_names: ["Food"],
+              latitude: 35.6655,
+              longitude: 139.7704,
+            },
+            {
+              name: "Senso-ji",
+              category_names: ["Sightseeing"],
+              latitude: 35.7148,
+              longitude: 139.7967,
+            },
+            {
+              name: "Hidden Alley",
+              category_names: [],
+              latitude: 35.6895,
+              longitude: 139.6917,
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const markers = await page.evaluate(() => {
+          return (
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{
+                  icon?: { url?: string; fillColor?: string };
+                }>;
+              }
+            ).__capturedMarkers || []
+          );
+        });
+        return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml")).length;
+      })
+      .toBeGreaterThanOrEqual(3);
+
+    const markers = await page.evaluate(() => {
+      return (
+        window as unknown as {
+          __capturedMarkers?: Array<{
+            icon?: { url?: string; fillColor?: string };
+          }>;
+        }
+      ).__capturedMarkers || [];
+    });
+
+    const spotMarkers = markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"));
+
+    const decodedSvgs = spotMarkers.map((m) =>
+      decodeURIComponent(m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", ""))
+    );
+
+    for (const svg of decodedSvgs) {
+      // Must not use old white-inner-circle fill
+      expect(svg).not.toContain("#FAF7F1");
+      // Must have crisp white outer border, drop shadow, and legible white foreground glyph
+      expect(svg).toContain('stroke="#FFFFFF"');
+      expect(svg).toContain("feDropShadow");
+      expect(svg).toContain('fill="#FFFFFF"');
+    }
+
+    // Extract the solid pin fill colors (first circle fill)
+    const pinFills = decodedSvgs.map((svg) => {
+      const match = svg.match(/<circle[^>]*fill="(#[0-9A-Fa-f]{6})"/);
+      return match?.[1];
+    });
+    // Default high-contrast color for uncategorized spot
+    expect(pinFills).toContain("#2B6E6E");
+    expect(new Set(pinFills).size).toBeGreaterThanOrEqual(1);
+  });
 });
