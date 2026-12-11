@@ -40,8 +40,13 @@ async function installGoogleMapsMock(page: Page) {
         Map: MockMap,
         OverlayView: MockOverlayView,
         Marker: class {
+          opts: Record<string, unknown>;
           constructor(opts: Record<string, unknown>) {
+            this.opts = opts;
             capturedMarkers.push(opts);
+          }
+          setIcon(icon: unknown) {
+            this.opts.icon = icon;
           }
           setMap() {}
           addListener() {}
@@ -821,10 +826,12 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.goto(`/trips/${tripId}`);
     await page.getByRole("button", { name: "Map view" }).click();
 
-    // Clear captured markers and switch to Day 1
-    await page.evaluate(() => {
-      (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
-    });
+    // Assign "Day 2 Spot" to Day 2 via the UI so it becomes "other-day" when Day 1 is selected
+    await page.getByTestId("master-spots-panel").getByText("Day 2 Spot").first().click();
+    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
+    await page.getByRole("button", { name: /Add to Day 2/i }).click();
+
+    // Switch to Day 1
     await page.getByRole("button", { name: /Day 1 Jun/i }).click();
     await expect(page.getByRole("button", { name: /Day 1 Jun/i })).toHaveAttribute(
       "aria-pressed",
@@ -888,8 +895,8 @@ test.describe("Map View and Day Plan assignment", () => {
           accommodations: [
             {
               name: "Park Hyatt Tokyo",
-              check_in: "2026-06-01",
-              check_out: "2026-06-03",
+              start_date: "2026-06-01",
+              end_date: "2026-06-03",
               latitude: 35.6855,
               longitude: 139.6909,
             },
