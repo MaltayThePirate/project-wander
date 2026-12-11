@@ -1,4 +1,114 @@
+import type { Page } from "@playwright/test";
 import { test, expect, seedData } from "../fixtures/auth";
+
+async function installGoogleMapsMock(page: Page) {
+  await page.addInitScript(() => {
+    class MockMap {
+      constructor(_el: HTMLElement, options: Record<string, unknown>) {
+        (window as unknown as { __capturedMapOptions?: Record<string, unknown> }).__capturedMapOptions =
+          options;
+      }
+      addListener() {}
+      getCenter() {
+        return { lat: () => 35.6762, lng: () => 139.6503 };
+      }
+      panTo() {}
+      fitBounds() {}
+      setOptions() {}
+      getBounds() {
+        return null;
+      }
+      getZoom() {
+        return 13;
+      }
+      setZoom() {}
+    }
+    class MockOverlayView {
+      setMap() {}
+      getProjection() {
+        return {
+          fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
+        };
+      }
+    }
+    const capturedMarkers: Array<Record<string, unknown>> = [];
+    (window as unknown as { __capturedMarkers: Array<Record<string, unknown>> }).__capturedMarkers =
+      capturedMarkers;
+
+    (window as unknown as { google: unknown }).google = {
+      maps: {
+        Map: MockMap,
+        OverlayView: MockOverlayView,
+        Marker: class {
+          constructor(opts: Record<string, unknown>) {
+            capturedMarkers.push(opts);
+          }
+          setMap() {}
+          addListener() {}
+          getPosition() {
+            return { lat: () => 35.6762, lng: () => 139.6503 };
+          }
+        },
+        Size: class {
+          width: number;
+          height: number;
+          constructor(w: number, h: number) {
+            this.width = w;
+            this.height = h;
+          }
+        },
+        Point: class {
+          x: number;
+          y: number;
+          constructor(x: number, y: number) {
+            this.x = x;
+            this.y = y;
+          }
+        },
+        SymbolPath: { CIRCLE: 0 },
+        LatLngBounds: class {
+          extend() {}
+          isEmpty() {
+            return true;
+          }
+        },
+        ControlPosition: {},
+        event: { addListener: () => {} },
+        places: {
+          AutocompleteService: class {
+            getPlacePredictions() {}
+          },
+          AutocompleteSessionToken: class {},
+          PlacesService: class {},
+        },
+      },
+    };
+  });
+}
+
+async function getCapturedSvgMarkers(page: Page) {
+  return page.evaluate(() => {
+    const all =
+      (
+        window as unknown as {
+          __capturedMarkers?: Array<{
+            title?: string;
+            zIndex?: number;
+            icon?: { url?: string };
+          }>;
+        }
+      ).__capturedMarkers || [];
+    return all
+      .filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"))
+      .map((m) => ({
+        title: m.title,
+        zIndex: m.zIndex,
+        svg: decodeURIComponent(
+          m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", "")
+        ),
+      }));
+  });
+}
 
 test.describe("Map View and Day Plan assignment", () => {
   test("switches between List view and Map View on a Trip page", async ({
@@ -387,63 +497,7 @@ test.describe("Map View and Day Plan assignment", () => {
     page,
     authedMember,
   }) => {
-    await page.addInitScript(() => {
-      class MockMap {
-        constructor(_el: HTMLElement, options: Record<string, unknown>) {
-          (window as unknown as { __capturedMapOptions?: Record<string, unknown> }).__capturedMapOptions = options;
-        }
-        addListener() {}
-        getCenter() {
-          return { lat: () => 35.6762, lng: () => 139.6503 };
-        }
-        panTo() {}
-        fitBounds() {}
-        setOptions() {}
-        getBounds() {
-          return null;
-        }
-        getZoom() {
-          return 13;
-        }
-        setZoom() {}
-      }
-      class MockOverlayView {
-        setMap() {}
-        getProjection() {
-          return {
-            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
-          };
-        }
-      }
-      (window as unknown as { google: unknown }).google = {
-        maps: {
-          Map: MockMap,
-          OverlayView: MockOverlayView,
-          Marker: class {
-            setMap() {}
-            addListener() {}
-          },
-          SymbolPath: { CIRCLE: 0 },
-          LatLngBounds: class {
-            extend() {}
-            isEmpty() {
-              return true;
-            }
-          },
-          ControlPosition: {},
-          event: { addListener: () => {} },
-          places: {
-            AutocompleteService: class {
-              getPlacePredictions() {}
-            },
-            AutocompleteSessionToken: class {},
-            PlacesService: class {},
-          },
-          Size: class {},
-          Point: class {},
-        },
-      };
-    });
+    await installGoogleMapsMock(page);
 
     const seeded = await seedData({
       trips: [
@@ -492,85 +546,15 @@ test.describe("Map View and Day Plan assignment", () => {
     // Clean white arterial roads #FFFFFF / #D0D0C8
     expect(hasStyler("road.arterial", "geometry.fill", "color", "#FFFFFF")).toBe(true);
     expect(hasStyler("road.arterial", "geometry.stroke", "color", "#D0D0C8")).toBe(true);
-    // Commercial POIs hidden
-    expect(hasStyler("poi.business", undefined, "visibility", "off")).toBe(true);
+    // Non-park POIs hidden
+    expect(hasStyler("poi", undefined, "visibility", "off")).toBe(true);
   });
 
   test("renders solid high-contrast Spot pins with Category and default colors", async ({
     page,
     authedMember,
   }) => {
-    await page.addInitScript(() => {
-      class MockMap {
-        addListener() {}
-        getCenter() {
-          return { lat: () => 35.6762, lng: () => 139.6503 };
-        }
-        panTo() {}
-        fitBounds() {}
-        setOptions() {}
-        getBounds() {
-          return null;
-        }
-        getZoom() {
-          return 13;
-        }
-        setZoom() {}
-      }
-      class MockOverlayView {
-        setMap() {}
-        getProjection() {
-          return {
-            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
-          };
-        }
-      }
-      const capturedMarkers: Array<Record<string, unknown>> = [];
-      (window as unknown as { __capturedMarkers: Array<Record<string, unknown>> }).__capturedMarkers =
-        capturedMarkers;
-
-      (window as unknown as { google: unknown }).google = {
-        maps: {
-          Map: MockMap,
-          OverlayView: MockOverlayView,
-          Marker: class {
-            constructor(opts: Record<string, unknown>) {
-              capturedMarkers.push(opts);
-            }
-            setMap() {}
-            addListener() {}
-            getPosition() {
-              return { lat: () => 35.6762, lng: () => 139.6503 };
-            }
-          },
-          Size: class {
-            width: number;
-            height: number;
-            constructor(w: number, h: number) {
-              this.width = w;
-              this.height = h;
-            }
-          },
-          Point: class {
-            x: number;
-            y: number;
-            constructor(x: number, y: number) {
-              this.x = x;
-              this.y = y;
-            }
-          },
-          SymbolPath: { CIRCLE: 0 },
-          LatLngBounds: class {
-            extend() {}
-            isEmpty() {
-              return true;
-            }
-          },
-          ControlPosition: {},
-          event: { addListener: () => {} },
-        },
-      };
-    });
+    await installGoogleMapsMock(page);
 
     const seeded = await seedData({
       trips: [
@@ -664,77 +648,7 @@ test.describe("Map View and Day Plan assignment", () => {
     page,
     authedMember,
   }) => {
-    await page.addInitScript(() => {
-      class MockMap {
-        addListener() {}
-        getCenter() {
-          return { lat: () => 35.6762, lng: () => 139.6503 };
-        }
-        panTo() {}
-        fitBounds() {}
-        setOptions() {}
-        getBounds() {
-          return null;
-        }
-        getZoom() {
-          return 13;
-        }
-        setZoom() {}
-      }
-      class MockOverlayView {
-        setMap() {}
-        getProjection() {
-          return {
-            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
-          };
-        }
-      }
-      const capturedMarkers: Array<Record<string, unknown>> = [];
-      (window as unknown as { __capturedMarkers: Array<Record<string, unknown>> }).__capturedMarkers =
-        capturedMarkers;
-
-      (window as unknown as { google: unknown }).google = {
-        maps: {
-          Map: MockMap,
-          OverlayView: MockOverlayView,
-          Marker: class {
-            constructor(opts: Record<string, unknown>) {
-              capturedMarkers.push(opts);
-            }
-            setMap() {}
-            addListener() {}
-            getPosition() {
-              return { lat: () => 35.6762, lng: () => 139.6503 };
-            }
-          },
-          Size: class {
-            width: number;
-            height: number;
-            constructor(w: number, h: number) {
-              this.width = w;
-              this.height = h;
-            }
-          },
-          Point: class {
-            x: number;
-            y: number;
-            constructor(x: number, y: number) {
-              this.x = x;
-              this.y = y;
-            }
-          },
-          SymbolPath: { CIRCLE: 0 },
-          LatLngBounds: class {
-            extend() {}
-            isEmpty() {
-              return true;
-            }
-          },
-          ControlPosition: {},
-          event: { addListener: () => {} },
-        },
-      };
-    });
+    await installGoogleMapsMock(page);
 
     const seeded = await seedData({
       trips: [
@@ -872,77 +786,7 @@ test.describe("Map View and Day Plan assignment", () => {
     page,
     authedMember,
   }) => {
-    await page.addInitScript(() => {
-      class MockMap {
-        addListener() {}
-        getCenter() {
-          return { lat: () => 35.6762, lng: () => 139.6503 };
-        }
-        panTo() {}
-        fitBounds() {}
-        setOptions() {}
-        getBounds() {
-          return null;
-        }
-        getZoom() {
-          return 13;
-        }
-        setZoom() {}
-      }
-      class MockOverlayView {
-        setMap() {}
-        getProjection() {
-          return {
-            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
-          };
-        }
-      }
-      const capturedMarkers: Array<Record<string, unknown>> = [];
-      (window as unknown as { __capturedMarkers: Array<Record<string, unknown>> }).__capturedMarkers =
-        capturedMarkers;
-
-      (window as unknown as { google: unknown }).google = {
-        maps: {
-          Map: MockMap,
-          OverlayView: MockOverlayView,
-          Marker: class {
-            constructor(opts: Record<string, unknown>) {
-              capturedMarkers.push(opts);
-            }
-            setMap() {}
-            addListener() {}
-            getPosition() {
-              return { lat: () => 35.6762, lng: () => 139.6503 };
-            }
-          },
-          Size: class {
-            width: number;
-            height: number;
-            constructor(w: number, h: number) {
-              this.width = w;
-              this.height = h;
-            }
-          },
-          Point: class {
-            x: number;
-            y: number;
-            constructor(x: number, y: number) {
-              this.x = x;
-              this.y = y;
-            }
-          },
-          SymbolPath: { CIRCLE: 0 },
-          LatLngBounds: class {
-            extend() {}
-            isEmpty() {
-              return true;
-            }
-          },
-          ControlPosition: {},
-          event: { addListener: () => {} },
-        },
-      };
-    });
+    await installGoogleMapsMock(page);
 
     const seeded = await seedData({
       trips: [
@@ -1026,5 +870,55 @@ test.describe("Map View and Day Plan assignment", () => {
     const opacityMatch = greyedPinSvg!.match(/opacity="([0-9.]+)"/);
     expect(opacityMatch).not.toBeNull();
     expect(Number(opacityMatch![1])).toBeGreaterThanOrEqual(0.75);
+  });
+
+  test("renders Accommodation pins with indigo fill (#6366F1 / #4F46E5) and crisp #FFFFFF stroke", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Accommodation Pin Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          accommodations: [
+            {
+              name: "Park Hyatt Tokyo",
+              check_in: "2026-06-01",
+              check_out: "2026-06-03",
+              latitude: 35.6855,
+              longitude: 139.6909,
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const markers = await getCapturedSvgMarkers(page);
+        return markers.some(
+          (m) =>
+            m.svg.includes('fill="#6366F1"') || m.svg.includes('fill="#4F46E5"')
+        );
+      })
+      .toBe(true);
+
+    const markers = await getCapturedSvgMarkers(page);
+    const accomPin = markers.find(
+      (m) =>
+        m.svg.includes('fill="#6366F1"') || m.svg.includes('fill="#4F46E5"')
+    );
+    expect(accomPin).toBeDefined();
+    expect(accomPin!.svg).toContain('stroke="#FFFFFF"');
   });
 });

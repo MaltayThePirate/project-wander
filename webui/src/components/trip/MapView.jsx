@@ -26,6 +26,14 @@ const MUTED_MAP_STYLE = [
     stylers: [{ color: "#EFEFE9" }],
   },
   {
+    featureType: "poi",
+    stylers: [{ visibility: "off" }],
+  },
+  {
+    featureType: "poi.park",
+    stylers: [{ visibility: "on" }],
+  },
+  {
     featureType: "poi.park",
     elementType: "geometry",
     stylers: [{ color: "#D4E4D1" }],
@@ -550,7 +558,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
       const isActivePin = isSelected || isHovered;
-      const isGreyedOut = status === "other-day" && !isActivePin;
+      const isGreyedOut = status === "other-day";
       const pinFill = isGreyedOut ? "#94A3B8" : catColor;
       const radius = isSelected ? 15 : isHovered ? 13 : 11;
       const strokeWidth = isSelected ? 3 : 2.5;
