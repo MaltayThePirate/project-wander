@@ -659,4 +659,155 @@ test.describe("Map View and Day Plan assignment", () => {
     expect(pinFills).toContain("#2B6E6E");
     expect(new Set(pinFills).size).toBeGreaterThanOrEqual(1);
   });
+
+  test("renders Accommodation pins distinctly from Spot pins on the muted map", async ({
+    page,
+    authedMember,
+  }) => {
+    await page.addInitScript(() => {
+      const capturedMarkers: Array<{
+        title?: string;
+        icon?: {
+          url?: string;
+          path?: unknown;
+          fillColor?: string;
+          strokeColor?: string;
+          strokeWeight?: number;
+        };
+      }> = [];
+      (window as unknown as { __capturedMarkers?: typeof capturedMarkers }).__capturedMarkers =
+        capturedMarkers;
+
+      class MockMap {
+        addListener() {}
+        getCenter() {
+          return { lat: () => 35.6762, lng: () => 139.6503 };
+        }
+        panTo() {}
+        fitBounds() {}
+        setOptions() {}
+        getBounds() {
+          return null;
+        }
+        getZoom() {
+          return 13;
+        }
+        setZoom() {}
+      }
+      class MockOverlayView {
+        setMap() {}
+        getProjection() {
+          return {
+            fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
+          };
+        }
+      }
+      (window as unknown as { google: unknown }).google = {
+        maps: {
+          Map: MockMap,
+          OverlayView: MockOverlayView,
+          Marker: class {
+            constructor(options: (typeof capturedMarkers)[number]) {
+              capturedMarkers.push(options);
+            }
+            setMap() {}
+            addListener() {}
+          },
+          SymbolPath: { CIRCLE: 0 },
+          LatLngBounds: class {
+            extend() {}
+            isEmpty() {
+              return true;
+            }
+          },
+          ControlPosition: {},
+          event: { addListener: () => {} },
+          places: {
+            AutocompleteService: class {
+              getPlacePredictions() {}
+            },
+            AutocompleteSessionToken: class {},
+            PlacesService: class {},
+          },
+          Size: class {},
+          Point: class {},
+        },
+      };
+    });
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Accommodation Pin Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Senso-ji Temple",
+              category_names: ["Culture"],
+            },
+          ],
+          accommodations: [
+            {
+              name: "Park Hotel Tokyo",
+              start_date: "2026-06-01",
+              end_date: "2026-06-03",
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{ title?: string }>;
+              }
+            ).__capturedMarkers?.length ?? 0
+        );
+      })
+      .toBeGreaterThanOrEqual(2);
+
+    const markers = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{
+              title?: string;
+              icon?: {
+                url?: string;
+                path?: unknown;
+                fillColor?: string;
+                strokeColor?: string;
+                strokeWeight?: number;
+              };
+            }>;
+          }
+        ).__capturedMarkers ?? []
+    );
+
+    const accMarker = markers.find((m) => m.title?.startsWith("Accommodation:"));
+    const spotMarker = markers.find((m) => !m.title?.startsWith("Accommodation:"));
+
+    expect(accMarker).toBeDefined();
+    expect(spotMarker).toBeDefined();
+
+    // Spot pin uses circular SVG data URL; Accommodation pin uses a distinct vector SVG path
+    expect(spotMarker!.icon?.url).toContain("data:image/svg+xml");
+    expect(typeof accMarker!.icon?.path).toBe("string");
+
+    // High-contrast indigo fill with crisp white border
+    expect(accMarker!.icon?.fillColor).toBe("#4F46E5");
+    expect(accMarker!.icon?.strokeColor).toBe("#FFFFFF");
+    expect(accMarker!.icon?.strokeWeight).toBeGreaterThanOrEqual(1.5);
+  });
 });

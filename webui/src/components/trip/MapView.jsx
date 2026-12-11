@@ -614,11 +614,11 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       const homeSvgPath = "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z";
       const accIcon = {
         path: homeSvgPath,
-        fillColor: isActive ? "#1F2E35" : "#FAF7F1",
+        fillColor: isActive ? "#4F46E5" : "#6366F1",
         fillOpacity: 1,
-        strokeColor: isActive ? "#FAF7F1" : "#8A8270",
-        strokeWeight: 1.5,
-        scale: isActive ? 1.25 : 1.05,
+        strokeColor: "#FFFFFF",
+        strokeWeight: isActive ? 2 : 1.5,
+        scale: isActive ? 1.3 : 1.1,
         anchor: new window.google.maps.Point(12, 12),
       };
 
