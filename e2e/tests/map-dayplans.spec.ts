@@ -1017,4 +1017,82 @@ test.describe("Map View and Day Plan assignment", () => {
     expect(accomPin).toBeDefined();
     expect(accomPin!.icon!.strokeColor).toBe("#FFFFFF");
   });
+
+  test("defaults to Show all days and renders 1-based day-number badges on single-day Spot pins while leaving unassigned Spots unbadged", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "All Days Badges Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Day 1 Shrine",
+              category_names: ["Culture"],
+              latitude: 35.6764,
+              longitude: 139.6993,
+            },
+            {
+              name: "Day 3 Ramen",
+              category_names: ["Food"],
+              latitude: 35.6584,
+              longitude: 139.7022,
+            },
+            {
+              name: "Unassigned Park",
+              category_names: ["Sightseeing"],
+              latitude: 35.7148,
+              longitude: 139.7967,
+            },
+          ],
+          day_plans: [
+            { date: "2026-06-01", spot_names: ["Day 1 Shrine"] },
+            { date: "2026-06-03", spot_names: ["Day 3 Ramen"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    // Map view initializes to "All Days" by default
+    await expect(page.getByRole("button", { name: "All Days" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    // Wait for markers with day badges to be rendered after day plans load
+    await expect
+      .poll(async () => {
+        const markers = await getCapturedSvgMarkers(page);
+        return markers.some((m) => m.svg.includes('data-day-badge="1"'));
+      })
+      .toBe(true);
+
+    const latestMarkers = (await getCapturedSvgMarkers(page)).slice(-3);
+    expect(latestMarkers.length).toBe(3);
+
+    const day1Pin = latestMarkers.find((m) => m.title === "Day 1 Shrine");
+    const day3Pin = latestMarkers.find((m) => m.title === "Day 3 Ramen");
+    const unassignedPin = latestMarkers.find((m) => m.title === "Unassigned Park");
+
+    expect(day1Pin).toBeDefined();
+    expect(day1Pin!.svg).toContain('data-day-badge="1"');
+    expect(day1Pin!.svg).toMatch(/>1<\/text>/);
+
+    expect(day3Pin).toBeDefined();
+    expect(day3Pin!.svg).toContain('data-day-badge="3"');
+    expect(day3Pin!.svg).toMatch(/>3<\/text>/);
+
+    expect(unassignedPin).toBeDefined();
+    expect(unassignedPin!.svg).not.toContain("data-day-badge");
+  });
 });
