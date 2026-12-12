@@ -1,7 +1,7 @@
 # Product Requirements Document: Trip Planner
  
-**Status:** Draft v2
-**Last updated:** derived from Shared View redesign session
+**Status:** Draft v3
+**Last updated:** Unified Map Workspace & group coordination redesign (prototype verdict: Variant D)
  
 ---
  
@@ -33,11 +33,11 @@ A single **Member** can hold either or both roles depending on the trip — the 
 | **Spot Master List** | The full set of a Trip's Spots, merged across all Members, independent of any day assignment. |
 | **Category** | A label for grouping Spots (e.g., "places to eat," "nightlife," "landmarks"). Starts from a fixed system list; Members can add custom Categories, which become visible/usable Trip-wide. A Spot may belong to multiple Categories. |
 | **Trip Window** | The overall date range for the Trip, manually configured (not derived from any Member's flights). Bounds valid dates for Accommodations and Day Plans. |
-| **Flight** | A Member's own arrival and/or departure flight details, entered for their personal reference (e.g., to help them book Accommodations). MVP: exactly one arrival leg and one departure leg per Member, though the data model is designed to extend to multi-leg trips later. Informational only — does not define or constrain the Trip Window. |
-| **Accommodation** | A lodging location with a date range within the Trip Window. A Trip may have multiple Accommodations, each covering a different (possibly overlapping) date range. |
-| **Day Plan** | An ordered set of Spots assigned to a specific date, belonging to exactly one Member. Each Member has their own Day Plan per date, editable only by that Member. Spot order within a Day Plan is user-defined (drag-and-drop) and persisted as a **Rank** per Spot, rather than a fixed sequence position — this allows a Spot to be reordered without renumbering the rest of the list. |
-| **Shared View** | A read-only, derived aggregate showing all Spots planned for a date across the individual Day Plans of two or more Members. Each Spot is tagged with which of the selected Member(s) have it planned. Defaults to all Members on the Trip; a Member can narrow the selection, including down to a single Member — at which point it is functionally identical to viewing that Member's own Day Plan, and the UI does not block or special-case this. Spots are ordered by the lowest Rank among the contributing Members, then alphabetically by Spot name for ties. Shared View is not itself an editable entity — there is nothing to "assign to" the Shared View directly, and it is not a stored/persisted record. |
-| **Map View** | A visual display of a Trip's Spots and the relevant Accommodation(s) on a map, used by a Member to manually judge proximity and grouping. Purely visual — no algorithmic clustering or suggestions in MVP. |
+| **Flight** | A Member's own arrival and/or departure flight details, visible to all Members on the Trip for group coordination (Order of Arrival and Order of Departure). MVP: exactly one arrival leg and one departure leg per Member, though the data model is designed to extend to multi-leg trips later. Informational only — does not define or constrain the Trip Window. |
+| **Accommodation** | A lodging location with a date range within the Trip Window, managed via a night-by-night coverage timeline so Members can see which nights are covered and which nights are missing. A Trip may have multiple Accommodations, each covering a different (possibly overlapping) date range. |
+| **Day Plan** | An ordered set of Spots assigned to a specific date, belonging to exactly one Member. Each Member has their own Day Plan per date, editable only by that Member. Spot order within a Day Plan and movement across days is user-defined (click-and-drag) and persisted as a **Rank** per Spot, rather than a fixed sequence position — this allows a Spot to be reordered without renumbering the rest of the list. |
+| **Shared View** | A read-only, derived aggregate ("Show everyone" toggle in Plans) showing all Spots planned for a date across the individual Day Plans of all Members. Each Spot displays compact Member avatar icons (up to 2 icons plus a `+N` overflow indicator; hovering reveals who and on what day). Spots not yet in the current Member's plan offer a quick `+` action to add them. While "Show everyone" is active, drag-and-drop reordering is locked. Shared View is not itself an editable entity — there is nothing to "assign to" the Shared View directly, and it is not a stored/persisted record. |
+| **Map Workspace** | The primary full-viewport (`100dvh`) trip surface, replacing a separate List View. Combines the interactive map (showing Spots with hoverable Member overlap icons and Accommodation pins) with a 4-tab left sidebar (**Spots**, **Stays**, **Plans**, **Flights**). Selections in the sidebar dynamically filter/emphasize pins on the map. Purely visual — no algorithmic clustering or suggestions in MVP. |
 | **Active Accommodation** | On dates where two or more Accommodations overlap, the Accommodation a Member manually designates as "active" for that date's Map View distance calculations. |
 | **Google Maps Export** | An export action where a Member selects a Category, and all Spots in that Category are sent to Google Maps (e.g., via deep link), regardless of day assignment. |
 | **Offline Day Plan View** | A read-only, text-based view of a Day Plan's Spots (name, address, notes, Category) available without network connectivity. Does not include cached map imagery. |
@@ -56,32 +56,39 @@ A single **Member** can hold either or both roles depending on the trip — the 
 - A created Spot is owned by the creating Member but appears in the Trip's merged Spot Master List, visible to all Members.
 **FR-2: Categorization**
 - Each Trip has a fixed starter set of system Categories.
-- Any Member can create a custom Category, which becomes visible and usable by all Members on the Trip.
-- A Spot can be assigned to multiple Categories.
+- Any Member can create, recolor, or delete custom Categories via a Manage Categories modal overlay; changes are visible and usable by all Members on the Trip.
+- A Spot can be assigned to multiple Categories, and the Spots sidebar groups Spots by Category with category filter pills.
 **FR-2a: Spot Notes**
 - Each Spot has a single free-text note field.
 - Any Member can view and edit this note; there is no per-Member private note.
 **FR-3: Trip Window**
 - Any Trip Planner manually configures a single date range for the Trip (the Trip Window).
 - This date range is independent of any Member's individual flights and bounds valid dates for Accommodations and Day Plans.
-**FR-3a: Per-Member Flights**
+**FR-3a: Per-Member Flights & Group Coordination**
 - Each Member can independently enter their own arrival flight and departure flight (MVP: one arrival leg, one departure leg per Member).
-- Flight details are informational only, intended to help that Member evaluate/book their own Accommodations — they do not define or alter the Trip Window.
+- All Members on a Trip can view the group's flights in the **Flights** sidebar tab, visualized chronologically as **Order of Arrival** and **Order of Departure** for group coordination.
+- Flight details are informational only — they do not define or alter the Trip Window.
 - If a Member's flight date falls outside the Trip's manually-configured Trip Window, the app displays a warning but does not block saving.
 - Data model supports future extension to multiple flight legs per Member (connections, multi-city) without a breaking schema change.
 **FR-4: Accommodations**
 - A Member can add one or more Accommodations to a Trip, each with a date range within the Trip Window.
+- The **Stays** sidebar tab presents a visual night-by-night coverage timeline across the Trip Window so Members can immediately see which nights are covered by which stays and which nights are missing.
+- Clicking a stay highlights its pin on the map so Members can evaluate lodging relative to their Spots.
 - If a new Accommodation's date range overlaps an existing one, the app displays a warning but allows the Member to save it anyway.
 - If overlapping Accommodations exist for a given date, a Member manually selects which one is the "Active Accommodation" for that date's distance calculations.
-**FR-5: Map View**
-- Displays all Spots in the Spot Master List alongside the relevant Accommodation(s) for visual reference.
+**FR-5: Unified Map Workspace**
+- Serves as the primary full-viewport (`100dvh`) trip surface, eliminating a separate List View.
+- Pairs the interactive map with a 4-tab left sidebar (**Spots**, **Stays**, **Plans**, **Flights**), with place search/add available directly in the Spots tab.
+- Displays all Spots in the Spot Master List alongside Accommodations for visual reference; sidebar selections (category filter, day filter, "Show everyone" toggle) dynamically emphasize matching pins on the map.
+- Map pins for Spots present in multiple Members' plans display compact Member avatar icons (up to 2 icons + `+N` overflow); hovering reveals who has the Spot planned and on what day.
 - Supports manual, human-driven assessment of proximity and grouping — no automatic clustering or suggested groupings in MVP.
-**FR-6: Day Plan Assignment**
+**FR-6: Day Plan Assignment & Group Layering**
 - A Member can assign any Spot from the Spot Master List to their own Day Plan for a given date.
 - A Spot may be assigned to multiple dates and/or appear on multiple Members' Day Plans, with no restriction.
-- Spots not assigned to any Day Plan require no special "unassigned" bucket — they simply remain in the Spot Master List, filterable by assignment status.
-- Within a Member's own Day Plan for a date, Spot order is user-defined via drag-and-drop and persisted as a Rank per Spot.
-- The Shared View for a date is automatically derived from all Members' Day Plans for that date — there is no separate assignment action for the Shared View itself.
+- Day selector controls display shorthand day of week plus month/day (e.g., `Tue 5/13`) to remain unambiguous on trips longer than 7 days.
+- Within a Member's own Day Plans, Spots can be reordered within a day and moved across days via click-and-drag (persisted as a Rank per Spot).
+- A **"Show everyone"** lightswitch toggle layers all Members' Day Plans together per day (locking drag-and-drop while enabled).
+- Regardless of the toggle, every Spot displays compact Member avatar icons (up to 2 + `+N` overflow; hover reveals who and on what day), and Spots not yet in the current Member's plan show a quick `+` action to add them to their own plan.
 ### 4.2 On Location
  
 **FR-7: Google Maps Export**
