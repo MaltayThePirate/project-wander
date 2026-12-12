@@ -565,12 +565,14 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       const dayAssignment = getSpotDayAssignment(spot, dayPlansData, rawDates);
       const singleDayNumber =
         dayAssignment.kind === "single" ? dayAssignment.dayNumbers[0] : null;
+      const isMultipleDays = dayAssignment.kind === "multiple";
+      const hasDayBadge = singleDayNumber !== null || isMultipleDays;
       const pinFill = isGreyedOut ? "#94A3B8" : catColor;
       const radius = isSelected ? 15 : isHovered ? 13 : 11;
       const strokeWidth = isSelected ? 3 : 2.5;
       const strokeColor = isActivePin ? "#0F172A" : "#FFFFFF";
       const opacity = isGreyedOut ? 0.85 : 1;
-      const pad = isActivePin ? 10 : singleDayNumber !== null ? 9 : 6;
+      const pad = isActivePin ? 10 : hasDayBadge ? 9 : 6;
       const svgSize = (radius + strokeWidth + pad) * 2;
       const center = svgSize / 2;
       const glyphRadius = isSelected ? 4.5 : 3.5;
@@ -585,6 +587,12 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
           ? `<g data-day-badge="${singleDayNumber}">
           <circle cx="${badgeCx}" cy="${badgeCy}" r="${badgeRadius}" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.5" />
           <text x="${badgeCx}" y="${badgeCy}" text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="9" font-weight="700">${singleDayNumber}</text>
+        </g>`
+          : isMultipleDays
+          ? `<g data-day-badge="multiple">
+          <circle cx="${badgeCx}" cy="${badgeCy}" r="${badgeRadius}" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.5" />
+          <rect x="${badgeCx - 3.6}" y="${badgeCy - 3.2}" width="5.2" height="4.4" rx="1" fill="none" stroke="#FFFFFF" stroke-width="1.2" />
+          <rect x="${badgeCx - 1.6}" y="${badgeCy - 1.2}" width="5.2" height="4.4" rx="1" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.2" />
         </g>`
           : "";
 
@@ -718,6 +726,54 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
   const formatShortDate = (isoStr) => {
     const idx = rawDates.indexOf(isoStr);
     return idx >= 0 ? formattedDates[idx] : isoStr;
+  };
+
+  const renderDayChips = (spot) => {
+    const { dayNumbers } = getSpotDayAssignment(spot, dayPlansData, rawDates);
+    if (dayNumbers.length === 0) {
+      return (
+        <span
+          style={{
+            fontFamily: "var(--font-ibm-plex-mono), monospace",
+            fontSize: "10.5px",
+            color: "var(--color-muted)",
+          }}
+        >
+          Not assigned to a day
+        </span>
+      );
+    }
+    return (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
+        {dayNumbers.map((dayNum) => {
+          const shortDate = formattedDates[dayNum - 1] || rawDates[dayNum - 1] || "";
+          const isFocused = selectedDateIdx !== null && selectedDateIdx === dayNum - 1;
+          return (
+            <span
+              key={dayNum}
+              data-focused-day={isFocused ? "true" : "false"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                borderRadius: "9999px",
+                padding: "2px 8px",
+                fontFamily: "var(--font-ibm-plex-mono), monospace",
+                fontSize: "10.5px",
+                fontWeight: isFocused ? 600 : 500,
+                background: isFocused ? "var(--color-ink)" : "#FAF7F1",
+                color: isFocused ? "#FFFFFF" : "var(--color-ink)",
+                border: isFocused
+                  ? "1px solid var(--color-ink)"
+                  : "1px solid var(--color-border)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {shortDate ? `Day ${dayNum} · ${shortDate}` : `Day ${dayNum}`}
+            </span>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -1293,6 +1349,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         {/* Hover Preview Card (positioned next to hovered pin, styled like side panel) */}
         {hoveredSpot && hoveredSpot.id !== selectedSpotId && hoveredPinPos && (
           <div
+            data-testid="spot-hover-card"
             style={{
               position: "absolute",
               top: `${Math.max(8, hoveredPinPos.y - 16)}px`,
@@ -1353,17 +1410,11 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             )}
             <div
               style={{
-                fontFamily: "var(--font-ibm-plex-mono), monospace",
-                fontSize: "10.5px",
-                color: "var(--color-muted)",
-                paddingTop: "2px",
+                paddingTop: "4px",
+                borderTop: "1px solid var(--color-border)",
               }}
             >
-              {getSpotPlanStatus(hoveredSpot.id) === "on-day"
-                ? `On your plan for ${selectedFormattedDate}`
-                : getSpotPlanStatus(hoveredSpot.id) === "other-day"
-                ? "On your plan for another day"
-                : "Not on your plan"}
+              {renderDayChips(hoveredSpot)}
             </div>
           </div>
         )}
@@ -1487,6 +1538,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         {/* Left Side Spot Panel (anchored to left of map) */}
         {selectedSpot && (
           <div
+            data-testid="spot-detail-popover"
             style={{
               position: "absolute",
               top: 0,
@@ -1762,67 +1814,42 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               </div>
             )}
 
-            {/* Member circles who have it planned */}
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "auto", paddingTop: "8px", borderTop: "1px solid var(--color-border)" }}>
-              {(() => {
-                const myDates = rawDates.filter((d) =>
-                  (myPlanByDate[d] || []).some((s) => s.id === selectedSpot.id)
-                );
-                if (myDates.length === 0) {
-                  return (
-                    <span style={{ fontSize: "12px", color: "var(--color-muted)" }}>
-                      Not on anyone&apos;s plan yet
-                      {newlyAddedSpotId === selectedSpot.id && (
-                        <>
-                          {" · "}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (window.confirm("Are you sure you want to delete this?")) {
-                                deleteSpotMutation.mutate(selectedSpot.id);
-                              }
-                            }}
-                            style={{
-                              border: "none",
-                              background: "none",
-                              color: "var(--color-rust)",
-                              textDecoration: "underline",
-                              cursor: "pointer",
-                              fontSize: "12px",
-                              padding: 0,
-                            }}
-                          >
-                            Undo
-                          </button>
-                        </>
-                      )}
-                    </span>
-                  );
-                }
-                const onSelected = myDates.includes(selectedRawDate);
-                const me = members[0] || { name: "N" };
-                return (
-                  <span
-                    title={`${me.name || "Me"} · ${myDates.map(formatShortDate).join(", ")}`}
-                    style={{
-                      width: "26px",
-                      height: "26px",
-                      borderRadius: "50%",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "11px",
-                      fontWeight: 600,
-                      background: onSelected ? "var(--color-ink)" : "#DDD8CE",
-                      color: onSelected ? "#FFFFFF" : "#555",
-                      border: onSelected ? "2px solid #FFFFFF" : "2px solid #A99F8B",
-                      boxShadow: onSelected ? "0 0 0 1.5px var(--color-ink)" : "none",
-                    }}
-                  >
-                    {(me.name || "N").charAt(0).toUpperCase()}
-                  </span>
-                );
-              })()}
+            {/* Assigned days & member circles */}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+                marginTop: "auto",
+                paddingTop: "8px",
+                borderTop: "1px solid var(--color-border)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                {renderDayChips(selectedSpot)}
+                {newlyAddedSpotId === selectedSpot.id &&
+                  getSpotDayAssignment(selectedSpot, dayPlansData, rawDates).kind === "none" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm("Are you sure you want to delete this?")) {
+                          deleteSpotMutation.mutate(selectedSpot.id);
+                        }
+                      }}
+                      style={{
+                        border: "none",
+                        background: "none",
+                        color: "var(--color-rust)",
+                        textDecoration: "underline",
+                        cursor: "pointer",
+                        fontSize: "12px",
+                        padding: 0,
+                      }}
+                    >
+                      Undo
+                    </button>
+                  )}
+              </div>
             </div>
           </div>
         )}
