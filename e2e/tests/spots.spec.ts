@@ -236,24 +236,39 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Places to Eat")).toBeVisible();
     await expect(page.getByText("Landmarks")).toBeVisible();
 
-    // Open Category management modal/form
-    await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
+    // Open Manage Categories pop-up overlay modal
+    await page.getByTestId("manage-categories-button").click();
+    const modal = page.getByTestId("manage-categories-modal");
+    await expect(modal).toBeVisible();
 
     // Create custom category with a custom color
-    const nameInput = page.getByPlaceholder(/category name/i);
+    const nameInput = modal.getByPlaceholder(/category name/i);
     await nameInput.fill("Karaoke");
-    await page.getByTitle("Choose category color").fill("#ff5733");
-    await page.getByRole("button", { name: /add|create/i }).last().click();
-    await expect(page.getByText("Karaoke").first()).toBeVisible();
+    await modal.getByTitle("Choose category color").fill("#ff5733");
+    await modal.getByRole("button", { name: /add|create/i }).last().click();
+    await expect(modal.getByText("Karaoke", { exact: true })).toBeVisible();
 
-    // Reload and verify custom category persists
+    // Close modal, reload, and verify custom category persists
+    await modal.getByRole("button", { name: "Close" }).click();
+    await expect(modal).not.toBeVisible();
     await page.reload();
     await expect(page.getByText("Karaoke").first()).toBeVisible();
-    await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
 
-    // Delete custom category
-    const karaokeRow = page.locator("div", { hasText: "Karaoke" }).last();
-    await karaokeRow.getByRole("button", { name: /delete|remove/i }).click();
-    await expect(page.getByText("Karaoke").first()).not.toBeVisible();
+    // Re-open modal and change color, verifying end-to-end persistence
+    await page.getByTestId("manage-categories-button").click();
+    await expect(modal).toBeVisible();
+    const colorInput = modal.getByLabel("Change color for Karaoke");
+    await colorInput.fill("#1d4ed8");
+    await colorInput.dispatchEvent("change");
+    await expect(colorInput).toHaveValue("#1d4ed8");
+
+    await page.reload();
+    await page.getByTestId("manage-categories-button").click();
+    await expect(modal.getByLabel("Change color for Karaoke")).toHaveValue("#1d4ed8");
+
+    // Delete custom category (with confirmation)
+    await modal.getByRole("button", { name: "Remove Karaoke" }).click();
+    await modal.getByRole("button", { name: /^Delete$/i }).click();
+    await expect(modal.getByText("Karaoke", { exact: true })).not.toBeVisible();
   });
 });

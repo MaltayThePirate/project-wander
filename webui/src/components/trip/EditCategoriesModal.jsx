@@ -58,6 +58,10 @@ export default function EditCategoriesModal({ tripId, onClose }) {
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Manage Categories"
+        data-testid="manage-categories-modal"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: "#FFFFFF",

@@ -8,7 +8,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
 import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
 import SpotPreviewModal, { buildSpotCreatePayload } from "@/components/trip/SpotPreviewModal";
-import AddCategoryForm from "@/components/trip/AddCategoryForm";
+import EditCategoriesModal from "@/components/trip/EditCategoriesModal";
 import AccommodationSummary from "@/components/trip/AccommodationSummary";
 import DayPlanTab from "@/components/trip/DayPlanTab";
 import FlightSummary from "@/components/trip/FlightSummary";
@@ -134,16 +134,6 @@ export default function MapView({
 
   const [activeTab, setActiveTab] = useState("spots"); // "spots" | "stays" | "plans" | "flights"
   const [showManageCategories, setShowManageCategories] = useState(false);
-
-  const deleteCategoryMutation = useMutation({
-    mutationFn: (categoryId) => apiDelete(`/trips/${tripId}/categories/${categoryId}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "categories"] });
-      queryClient.invalidateQueries({ queryKey: ["trip", String(tripId), "categories"] });
-      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "spots"] });
-      queryClient.invalidateQueries({ queryKey: ["trip", String(tripId), "spots"] });
-    },
-  });
 
   const mapRef = useRef(null);
   const [map, setMap] = useState(null);
@@ -344,20 +334,18 @@ export default function MapView({
     );
   };
 
-  const mapSpots = useMemo(() => {
-    return formattedSpots.filter(
-      (s) =>
-        activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c))
-    );
-  }, [formattedSpots, activeCategories]);
-
   const visibleSpots = useMemo(() => {
     const daySpotIds =
       selectedDateIdx !== null && rawDates[selectedDateIdx]
         ? new Set((myPlanByDate[rawDates[selectedDateIdx]] || []).map((s) => s.id))
         : null;
-    return mapSpots.filter((s) => daySpotIds === null || daySpotIds.has(s.id));
-  }, [mapSpots, selectedDateIdx, rawDates, myPlanByDate]);
+    return formattedSpots.filter(
+      (s) =>
+        (activeCategories.length === 0 ||
+          s.categories.some((c) => activeCategories.includes(c))) &&
+        (daySpotIds === null || daySpotIds.has(s.id))
+    );
+  }, [formattedSpots, activeCategories, selectedDateIdx, rawDates, myPlanByDate]);
 
   const relevantAccommodations = useMemo(
     () => formattedAccommodations.filter((a) => a.dateRange.includes(selectedRawDate)),
@@ -568,15 +556,24 @@ export default function MapView({
     const bounds = new window.google.maps.LatLngBounds();
     let hasPoints = false;
 
-    mapSpots.forEach((spot) => {
+    formattedSpots.forEach((spot) => {
       if (!spot.latitude || !spot.longitude) return;
-      hasPoints = true;
       const pos = { lat: spot.latitude, lng: spot.longitude };
-      bounds.extend(pos);
 
       const isSelected = spot.id === selectedSpotId;
       const isHovered = spot.id === hoveredSpotId;
       const status = getSpotPlanStatus(spot.id);
+
+      const matchesCategory =
+        activeCategories.length === 0 ||
+        spot.categories.some((c) => activeCategories.includes(c));
+      const isDimmedByCategory = activeCategories.length > 0 && !matchesCategory;
+      const isEmphasizedByCategory = activeCategories.length > 0 && matchesCategory;
+
+      if (!isDimmedByCategory) {
+        hasPoints = true;
+        bounds.extend(pos);
+      }
 
       const matchingCat =
         activeCategories.length > 0
@@ -585,17 +582,17 @@ export default function MapView({
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
       const isActivePin = isSelected || isHovered;
-      const isGreyedOut = selectedDateIdx !== null && status !== "on-day";
+      const isGreyedOut = (selectedDateIdx !== null && status !== "on-day") || isDimmedByCategory;
       const dayAssignment = getSpotDayAssignment(spot, dayPlansData, rawDates);
       const singleDayNumber =
         dayAssignment.kind === "single" ? dayAssignment.dayNumbers[0] : null;
       const isMultipleDays = dayAssignment.kind === "multiple";
       const hasDayBadge = singleDayNumber !== null || isMultipleDays;
       const pinFill = isGreyedOut ? "#94A3B8" : catColor;
-      const radius = isSelected ? 15 : isHovered ? 13 : 11;
+      const radius = isSelected ? 15 : isHovered ? 13 : isEmphasizedByCategory ? 12 : 11;
       const strokeWidth = isSelected ? 3 : 2.5;
       const strokeColor = isActivePin ? "#0F172A" : "#FFFFFF";
-      const opacity = isGreyedOut ? 0.85 : 1;
+      const opacity = isDimmedByCategory ? 0.45 : isGreyedOut ? 0.85 : 1;
       const pad = isActivePin ? 10 : hasDayBadge ? 9 : 6;
       const svgSize = (radius + strokeWidth + pad) * 2;
       const center = svgSize / 2;
@@ -645,7 +642,15 @@ export default function MapView({
         map,
         title: spot.name,
         icon: svgIcon,
-        zIndex: isSelected ? 200 : isHovered ? 150 : isGreyedOut ? 5 : 10,
+        zIndex: isSelected
+          ? 200
+          : isHovered
+          ? 150
+          : isGreyedOut
+          ? 5
+          : isEmphasizedByCategory
+          ? 20
+          : 10,
       });
 
       marker.addListener("click", () => {
@@ -707,7 +712,7 @@ export default function MapView({
     }
   }, [
     map,
-    mapSpots,
+    formattedSpots,
     selectedSpotId,
     hoveredSpotId,
     relevantAccommodations,
@@ -1082,7 +1087,9 @@ export default function MapView({
               )}
               <button
                 type="button"
-                onClick={() => setShowManageCategories((v) => !v)}
+                data-testid="manage-categories-button"
+                aria-label="Manage categories"
+                onClick={() => setShowManageCategories(true)}
                 style={{
                   border: "1px solid var(--color-border)",
                   borderRadius: "999px",
@@ -1094,68 +1101,16 @@ export default function MapView({
                   cursor: "pointer",
                 }}
               >
-                Manage categories
+                Manage
               </button>
             </div>
           )}
 
           {showManageCategories && (
-            <div
-              style={{
-                borderBottom: "1px solid var(--color-border)",
-                background: "#FFFFFF",
-                padding: "10px 12px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
-                flexShrink: 0,
-              }}
-            >
-              <AddCategoryForm tripId={tripId} />
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {(categoriesQuery.data || []).map((cat) => (
-                  <div
-                    key={cat.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "6px 10px",
-                      borderRadius: "6px",
-                      background: "var(--color-parchment)",
-                      fontSize: "13px",
-                    }}
-                  >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                      <span
-                        style={{
-                          width: "10px",
-                          height: "10px",
-                          borderRadius: "50%",
-                          background: cat.color || "#2B6E6E",
-                        }}
-                      />
-                      {cat.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => deleteCategoryMutation.mutate(cat.id)}
-                      disabled={deleteCategoryMutation.isPending}
-                      style={{
-                        border: "none",
-                        background: "none",
-                        color: "var(--color-rust)",
-                        fontSize: "12px",
-                        cursor: "pointer",
-                        padding: "2px 6px",
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <EditCategoriesModal
+              tripId={tripId}
+              onClose={() => setShowManageCategories(false)}
+            />
           )}
 
           <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
@@ -1278,7 +1233,20 @@ export default function MapView({
                             color: group.color || "var(--color-muted)",
                           }}
                         >
-                          <span>{group.label}</span>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            {group.color && (
+                              <span
+                                style={{
+                                  width: "8px",
+                                  height: "8px",
+                                  borderRadius: "50%",
+                                  background: group.color,
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                            {group.label}
+                          </span>
                           <span>{group.spots.length}</span>
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
