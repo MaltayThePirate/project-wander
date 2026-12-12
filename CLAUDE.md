@@ -45,7 +45,7 @@ When working on any issue or feature:
 
 ### Issue tracker
 
-Issues are tracked as local markdown files under `docs/issues/`. See `docs/agents/issue-tracker.md`.
+Specs live in GitHub Issues; ephemeral build tickets (`to-tickets` / `implement-spec`) live in gitignored `.scratch/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

@@ -68,3 +68,6 @@ tripsapi/log/
 
 playwright-report/
 test-results/
+
+# ephemeral agent build tickets
+.scratch/
