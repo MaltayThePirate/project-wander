@@ -370,6 +370,26 @@ export default function MapView({
       : relevantAccommodations[0]?.id
     : relevantAccommodations[0]?.id ?? null;
 
+  const mapAccommodations = useMemo(
+    () => (activeTab === "stays" ? formattedAccommodations : relevantAccommodations),
+    [activeTab, formattedAccommodations, relevantAccommodations]
+  );
+
+  const focusedAccommodationId =
+    activeTab === "stays"
+      ? activeAccommodationId && formattedAccommodations.some((a) => a.id === activeAccommodationId)
+        ? activeAccommodationId
+        : formattedAccommodations[0]?.id ?? null
+      : effectiveActiveId;
+
+  const handleFocusAccommodation = (acc) => {
+    if (!acc) return;
+    setActiveAccommodationId(acc.id);
+    if (map && acc.latitude && acc.longitude) {
+      map.panTo({ lat: Number(acc.latitude), lng: Number(acc.longitude) });
+    }
+  };
+
   const selectedSpot = selectedSpotId ? formattedSpots.find((s) => s.id === selectedSpotId) : null;
   const hoveredSpot = hoveredSpotId ? formattedSpots.find((s) => s.id === hoveredSpotId) : null;
 
@@ -668,14 +688,14 @@ export default function MapView({
       markersRef.current.push(marker);
     });
 
-    // Render relevant accommodation markers
-    relevantAccommodations.forEach((acc) => {
+    // Render relevant accommodation markers (all trip stays when on Stays tab)
+    mapAccommodations.forEach((acc) => {
       if (!acc.latitude || !acc.longitude) return;
       hasPoints = true;
       const accPos = { lat: acc.latitude, lng: acc.longitude };
       bounds.extend(accPos);
 
-      const isActive = acc.id === effectiveActiveId;
+      const isActive = acc.id === focusedAccommodationId;
       const homeSvgPath = "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z";
       const accIcon = {
         path: homeSvgPath,
@@ -683,7 +703,7 @@ export default function MapView({
         fillOpacity: 1,
         strokeColor: "#FFFFFF",
         strokeWeight: isActive ? 2 : 1.5,
-        scale: isActive ? 1.3 : 1.1,
+        scale: isActive ? 1.4 : 1.1,
         anchor: new window.google.maps.Point(12, 12),
       };
 
@@ -692,7 +712,7 @@ export default function MapView({
         map,
         title: `Accommodation: ${acc.name}`,
         icon: accIcon,
-        zIndex: isActive ? 180 : 120,
+        zIndex: isActive ? 200 : 120,
       });
 
       accMarker.addListener("click", () => {
@@ -702,7 +722,7 @@ export default function MapView({
       markersRef.current.push(accMarker);
     });
 
-    if (hasPoints && !selectedSpotId && !hoveredSpotId) {
+    if (hasPoints && !selectedSpotId && !hoveredSpotId && activeTab !== "stays") {
       map.fitBounds(bounds);
     }
   }, [
@@ -710,8 +730,9 @@ export default function MapView({
     mapSpots,
     selectedSpotId,
     hoveredSpotId,
-    relevantAccommodations,
-    effectiveActiveId,
+    mapAccommodations,
+    focusedAccommodationId,
+    activeTab,
     myPlanByDate,
     dayPlansData,
     rawDates,
@@ -911,7 +932,23 @@ export default function MapView({
             <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
               <AccommodationSummary
                 trip={trip}
-                onEdit={() => onOpenAccommodationModal && onOpenAccommodationModal()}
+                focusedAccommodationId={focusedAccommodationId}
+                onFocusAccommodation={handleFocusAccommodation}
+                onAddAccommodation={() =>
+                  onOpenAccommodationModal && onOpenAccommodationModal({ mode: "add" })
+                }
+                onFillNight={({ startDate, endDate }) =>
+                  onOpenAccommodationModal &&
+                  onOpenAccommodationModal({
+                    mode: "add",
+                    initialStartDate: startDate,
+                    initialEndDate: endDate,
+                  })
+                }
+                onEdit={(accommodation) =>
+                  onOpenAccommodationModal &&
+                  onOpenAccommodationModal({ mode: "edit", accommodation })
+                }
               />
             </div>
           )}

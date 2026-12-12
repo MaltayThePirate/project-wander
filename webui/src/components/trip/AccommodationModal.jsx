@@ -2,17 +2,29 @@
 
 import { useState } from "react";
 import { Home, AlertTriangle, X } from "lucide-react";
-import { apiPost } from "@/lib/api";
+import { apiPost, apiPatch } from "@/lib/api";
 
-export default function AccommodationModal({ trip, onClose, queryClient }) {
+export default function AccommodationModal({
+  trip,
+  accommodation = null,
+  initialStartDate = null,
+  initialEndDate = null,
+  onClose,
+  queryClient,
+}) {
+  const isEditing = Boolean(accommodation?.id);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [startDate, setStartDate] = useState(trip.start_date || "");
-  const [endDate, setEndDate] = useState(trip.end_date || "");
-  const [active, setActive] = useState(true);
+  const [name, setName] = useState(accommodation?.name || "");
+  const [address, setAddress] = useState(accommodation?.address || "");
+  const [startDate, setStartDate] = useState(
+    (accommodation?.start_date || initialStartDate || trip.start_date || "").slice(0, 10)
+  );
+  const [endDate, setEndDate] = useState(
+    (accommodation?.end_date || initialEndDate || trip.end_date || "").slice(0, 10)
+  );
+  const [active, setActive] = useState(accommodation?.active ?? true);
 
   // Check if dates fall outside trip window
   const isOutsideWindow = (dateStr) => {
@@ -29,7 +41,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
     setError(null);
 
     try {
-      await apiPost(`/trips/${trip.id}/accommodations`, {
+      const payload = {
         accommodation: {
           name,
           address,
@@ -37,11 +49,16 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
           end_date: endDate,
           active,
         },
-      });
+      };
+      if (isEditing) {
+        await apiPatch(`/trips/${trip.id}/accommodations/${accommodation.id}`, payload);
+      } else {
+        await apiPost(`/trips/${trip.id}/accommodations`, payload);
+      }
       queryClient.invalidateQueries({ queryKey: ["trip", trip.id, "accommodations"] });
       onClose();
     } catch (err) {
-      setError(err.message || "Failed to create accommodation");
+      setError(err.message || `Failed to ${isEditing ? "update" : "create"} accommodation`);
     } finally {
       setSubmitting(false);
     }
@@ -62,6 +79,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
       }}
     >
       <div
+        data-testid="accommodation-modal"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: "#FFFFFF",
@@ -106,7 +124,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
           </div>
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "var(--color-ink)" }}>
-              Add Accommodation
+              {isEditing ? "Edit Accommodation" : "Add Accommodation"}
             </h3>
             <p style={{ margin: 0, fontSize: "12.5px", color: "var(--color-ink-muted)" }}>
               Trip window ({trip.start_date} to {trip.end_date})
@@ -126,6 +144,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
               Accommodation Name *
             </label>
             <input
+              data-testid="accommodation-name-input"
               type="text"
               required
               placeholder="e.g. Kyoto Grand Hotel"
@@ -166,6 +185,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
                 Start Date *
               </label>
               <input
+                data-testid="accommodation-start-date-input"
                 type="date"
                 required
                 value={startDate}
@@ -184,6 +204,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
                 End Date *
               </label>
               <input
+                data-testid="accommodation-end-date-input"
                 type="date"
                 required
                 value={endDate}
@@ -237,6 +258,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
               Cancel
             </button>
             <button
+              data-testid="accommodation-submit-button"
               type="submit"
               disabled={submitting}
               style={{
@@ -251,7 +273,7 @@ export default function AccommodationModal({ trip, onClose, queryClient }) {
                 opacity: submitting ? 0.7 : 1,
               }}
             >
-              {submitting ? "Saving..." : "Add Accommodation"}
+              {submitting ? "Saving..." : isEditing ? "Save Changes" : "Add Accommodation"}
             </button>
           </div>
         </form>

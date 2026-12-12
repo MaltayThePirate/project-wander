@@ -18,7 +18,7 @@ export default function TripHomePage() {
 
   const [showEditTripModal, setShowEditTripModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
-  const [showAccommodationModal, setShowAccommodationModal] = useState(false);
+  const [accommodationModalState, setAccommodationModalState] = useState(null);
   const [previewSpot, setPreviewSpot] = useState(null);
 
   const queryClient = useQueryClient();
@@ -124,10 +124,13 @@ export default function TripHomePage() {
         {showInviteModal && (
           <InviteModal trip={trip} onClose={() => setShowInviteModal(false)} />
         )}
-        {showAccommodationModal && (
+        {accommodationModalState && (
           <AccommodationModal
             trip={trip}
-            onClose={() => setShowAccommodationModal(false)}
+            accommodation={accommodationModalState.accommodation || null}
+            initialStartDate={accommodationModalState.initialStartDate || null}
+            initialEndDate={accommodationModalState.initialEndDate || null}
+            onClose={() => setAccommodationModalState(null)}
             queryClient={queryClient}
           />
         )}
@@ -144,7 +147,9 @@ export default function TripHomePage() {
             trip={trip}
             spots={spots}
             onSelectPlace={(place) => setPreviewSpot(place)}
-            onOpenAccommodationModal={() => setShowAccommodationModal(true)}
+            onOpenAccommodationModal={(opts) =>
+              setAccommodationModalState(opts || { mode: "add" })
+            }
           />
         </div>
       </div>

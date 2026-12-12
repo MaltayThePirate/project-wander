@@ -185,4 +185,79 @@ test.describe("Flights and Stays", () => {
     await page.getByRole("button", { name: /^Stays/i }).click();
     await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
   });
+
+  test("Stays tab renders night-by-night coverage timeline, supports + Fill on missing nights, edit, and click-to-focus", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Kyoto Nights",
+          start_date: "2026-05-12",
+          end_date: "2026-05-15",
+          member_emails: [authedMember.email],
+        },
+      ],
+      accommodations: [
+        {
+          trip_name: "Kyoto Nights",
+          name: "Hotel The Mitsui",
+          address: "Nakagyo Ward, Kyoto",
+          start_date: "2026-05-12",
+          end_date: "2026-05-14",
+        },
+      ],
+    });
+    const trip = seeded.trips[0];
+
+    await page.goto(`/trips/${trip.id}`);
+    await page.getByRole("button", { name: /^Stays/i }).click();
+
+    const timeline = page.getByTestId("stays-timeline");
+    await expect(timeline).toBeVisible();
+
+    // 3 nights: Tue 5/12, Wed 5/13, Thu 5/14
+    const rows = timeline.getByTestId("stay-night-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).getByTestId("stay-night-label")).toHaveText("Tue 5/12");
+    await expect(rows.nth(1).getByTestId("stay-night-label")).toHaveText("Wed 5/13");
+    await expect(rows.nth(2).getByTestId("stay-night-label")).toHaveText("Thu 5/14");
+
+    // First two nights covered by Hotel The Mitsui; third night missing
+    await expect(rows.nth(0).getByTestId("stay-covered-card")).toContainText("Hotel The Mitsui");
+    await expect(rows.nth(1).getByTestId("stay-covered-card")).toContainText("Hotel The Mitsui");
+    const missingSlot = rows.nth(2).getByTestId("stay-missing-slot");
+    await expect(missingSlot).toBeVisible();
+    await expect(missingSlot).toContainText("No stay booked");
+    await expect(missingSlot).toContainText("+ Fill");
+
+    // Click + Fill on Thu 5/14 -> modal opens pre-populated with 2026-05-14 to 2026-05-15
+    await missingSlot.click();
+    const modal = page.getByTestId("accommodation-modal");
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId("accommodation-start-date-input")).toHaveValue("2026-05-14");
+    await expect(modal.getByTestId("accommodation-end-date-input")).toHaveValue("2026-05-15");
+
+    await modal.getByTestId("accommodation-name-input").fill("Sowaka Ryokan");
+    await modal.getByTestId("accommodation-submit-button").click();
+    await expect(modal).not.toBeVisible();
+
+    // Third night is now covered by Sowaka Ryokan
+    const thirdNightCard = rows.nth(2).getByTestId("stay-covered-card");
+    await expect(thirdNightCard).toContainText("Sowaka Ryokan");
+
+    // Click to focus Sowaka Ryokan
+    await thirdNightCard.click();
+    await expect(thirdNightCard).toHaveAttribute("data-focused", "true");
+
+    // Edit Sowaka Ryokan -> updates timeline
+    await thirdNightCard.getByTestId("stay-edit-button").click();
+    await expect(modal).toBeVisible();
+    await modal.getByTestId("accommodation-name-input").fill("Sowaka Kyoto");
+    await modal.getByTestId("accommodation-submit-button").click();
+    await expect(modal).not.toBeVisible();
+
+    await expect(rows.nth(2).getByTestId("stay-covered-card")).toContainText("Sowaka Kyoto");
+  });
 });
