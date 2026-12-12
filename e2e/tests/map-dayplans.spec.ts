@@ -213,6 +213,71 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(page.getByText("Nishiki Market")).toBeVisible();
   });
 
+  test("emphasizes matching Spot pins and dims non-matching Spot pins on the map when filtering by Category", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Kyoto Category Sync",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            { name: "Fushimi Inari", category_names: ["Sightseeing"], latitude: 34.9671, longitude: 135.7727 },
+            { name: "Nishiki Market", category_names: ["Food"], latitude: 35.005, longitude: 135.7649 },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+
+    const panel = page.getByTestId("master-spots-panel");
+    await expect(panel.getByText("Fushimi Inari", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Nishiki Market", { exact: true })).toBeVisible();
+
+    await expect
+      .poll(async () => (await getCapturedSvgMarkers(page)).length, { timeout: 10000 })
+      .toBeGreaterThanOrEqual(2);
+
+    // Filter by Food
+    await page.evaluate(() => {
+      (window as unknown as { __capturedMarkers: unknown[] }).__capturedMarkers.length = 0;
+    });
+    await panel.getByTestId("panel-category-filters").getByRole("button", { name: "Food", exact: true }).click();
+
+    // Sidebar list is filtered
+    await expect(panel.getByText("Nishiki Market", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Fushimi Inari", { exact: true })).not.toBeVisible();
+
+    // Map keeps both pins: Nishiki Market emphasized, Fushimi Inari dimmed
+    await expect
+      .poll(
+        async () => {
+          const ms = await getCapturedSvgMarkers(page);
+          const fushimi = [...ms].reverse().find((m) => m.title === "Fushimi Inari");
+          return Boolean(fushimi && fushimi.svg.includes('fill="#94A3B8"'));
+        },
+        { timeout: 10000 }
+      )
+      .toBe(true);
+
+    const markers = await getCapturedSvgMarkers(page);
+    const matchingPin = [...markers].reverse().find((m) => m.title === "Nishiki Market");
+    const dimmedPin = [...markers].reverse().find((m) => m.title === "Fushimi Inari");
+
+    expect(matchingPin).toBeDefined();
+    expect(dimmedPin).toBeDefined();
+    expect(matchingPin!.svg).not.toContain('fill="#94A3B8"');
+    expect(dimmedPin!.svg).toContain('fill="#94A3B8"');
+    expect(matchingPin!.zIndex).toBeGreaterThan(dimmedPin!.zIndex);
+  });
+
   test("assigns and unassigns a Spot to a Day Plan across dates and persists across reloads", async ({
     page,
     authedMember,
