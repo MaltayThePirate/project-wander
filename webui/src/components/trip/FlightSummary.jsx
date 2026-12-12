@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { PlaneLanding, PlaneTakeoff, X } from "lucide-react";
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
+import {
+  sortFlightsByArrival,
+  sortFlightsByDeparture,
+  getMemberColor,
+} from "@/lib/flightOrder";
 import ClockTimePicker from "@/components/ui/ClockTimePicker";
 
 function formatDateTime(isoStr) {
@@ -81,13 +86,16 @@ export default function FlightSummary({ trip }) {
     },
   });
 
+  const allFlights = useMemo(
+    () => (Array.isArray(flightsQuery.data) ? flightsQuery.data : []),
+    [flightsQuery.data]
+  );
+  const arrivalsSorted = useMemo(() => sortFlightsByArrival(allFlights), [allFlights]);
+  const departuresSorted = useMemo(() => sortFlightsByDeparture(allFlights), [allFlights]);
+
   if (flightsQuery.isLoading) {
     return <div style={{ color: "var(--color-muted)", fontSize: "13px" }}>Loading flights…</div>;
   }
-
-  const allFlights = Array.isArray(flightsQuery.data) ? flightsQuery.data : [];
-  const myFlights = allFlights.filter((f) => f.is_mine);
-  const otherFlights = allFlights.filter((f) => !f.is_mine);
 
   const openAdd = () => {
     setFormMode("add");
@@ -142,32 +150,18 @@ export default function FlightSummary({ trip }) {
 
   return (
     <div style={{ fontFamily: "var(--font-inter), sans-serif" }}>
-      {/* Your flights header */}
+      {/* Header & Add flight button */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: "10px",
+          marginBottom: "14px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontWeight: 600, fontSize: "14px", color: "var(--color-ink)" }}>
-            Your flights
-          </span>
-          <span
-            style={{
-              background: "var(--color-ink)",
-              color: "var(--color-parchment)",
-              fontSize: "11px",
-              fontWeight: 600,
-              borderRadius: "4px",
-              padding: "1px 7px",
-            }}
-          >
-            You
-          </span>
-        </div>
+        <span style={{ fontWeight: 600, fontSize: "14px", color: "var(--color-ink)" }}>
+          Group flights
+        </span>
 
         {formMode === null && (
           <button
@@ -376,8 +370,7 @@ export default function FlightSummary({ trip }) {
         </form>
       )}
 
-      {/* Your flights list */}
-      {myFlights.length === 0 ? (
+      {allFlights.length === 0 ? (
         <div
           style={{
             border: "1px dashed var(--color-border)",
@@ -386,220 +379,288 @@ export default function FlightSummary({ trip }) {
             color: "var(--color-muted)",
             fontSize: "13px",
             background: "#FFFFFF",
-            marginBottom: "20px",
           }}
         >
           No flights added yet. Click <b>+ Add flight</b> to add your itinerary.
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "20px" }}>
-          {myFlights.map((flight) => {
-            const isHovered = hoveredId === flight.id;
-            const outOfWindow =
-              isOutsideTripWindow(flight.departure_time, trip) ||
-              isOutsideTripWindow(flight.arrival_time, trip);
-            const routeLabel =
-              flight.departure_airport || flight.arrival_airport
-                ? `${flight.departure_airport || "—"} → ${flight.arrival_airport || "—"}`
-                : "Route not set";
+        <>
+          {/* Order of Arrival timeline */}
+          <div data-testid="order-of-arrival-timeline" style={{ marginBottom: "20px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "10px" }}>
+              <PlaneLanding size={14} color="var(--color-teal)" />
+              <span className="eyebrow-label" style={{ color: "var(--color-teal)" }}>
+                Order of Arrival
+              </span>
+            </div>
 
-            return (
-              <div
-                key={flight.id}
-                onMouseEnter={() => setHoveredId(flight.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                style={{
-                  border: "1.5px solid var(--color-ink)",
-                  background: "#FFFFFF",
-                  borderRadius: "10px",
-                  padding: "12px 16px",
-                  boxShadow: "0 2px 8px rgba(31, 46, 53, 0.04)",
-                  position: "relative",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "12px",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    <span style={{ fontWeight: 600, fontSize: "14.5px", color: "var(--color-ink)" }}>
-                      {routeLabel}
-                    </span>
-                    {flight.flight_number && (
+            <div
+              style={{
+                borderLeft: "2px solid var(--color-border)",
+                marginLeft: "8px",
+                paddingLeft: "12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              }}
+            >
+              {arrivalsSorted.map((flight, idx) => {
+                const isHovered = hoveredId === `arr-${flight.id}`;
+                const memberName = flight.user?.name || "Member";
+                const dotColor = getMemberColor(flight.user_id);
+                const outOfWindow =
+                  isOutsideTripWindow(flight.departure_time, trip) ||
+                  isOutsideTripWindow(flight.arrival_time, trip);
+                const routeLabel =
+                  flight.departure_airport || flight.arrival_airport
+                    ? `${flight.departure_airport || "—"} → ${flight.arrival_airport || "—"}`
+                    : "Route not set";
+
+                return (
+                  <div
+                    key={`arr-${flight.id}`}
+                    data-testid="arrival-timeline-item"
+                    onMouseEnter={() => setHoveredId(`arr-${flight.id}`)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    style={{
+                      position: "relative",
+                      background: "#FFFFFF",
+                      border: flight.is_mine
+                        ? "1.5px solid var(--color-ink)"
+                        : "1px solid var(--color-border)",
+                      borderRadius: "9px",
+                      padding: "9px 11px",
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: "absolute",
+                        left: "-19px",
+                        top: "14px",
+                        width: "12px",
+                        height: "12px",
+                        borderRadius: "999px",
+                        background: dotColor,
+                        border: "2px solid var(--color-parchment)",
+                      }}
+                    />
+
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <span style={{ fontWeight: 600, fontSize: "13px", color: "var(--color-ink)" }}>
+                          {idx + 1}. {memberName}
+                        </span>
+                        {flight.is_mine && (
+                          <span
+                            style={{
+                              background: "var(--color-ink)",
+                              color: "var(--color-parchment)",
+                              fontSize: "10px",
+                              fontWeight: 600,
+                              borderRadius: "4px",
+                              padding: "1px 5px",
+                            }}
+                          >
+                            You
+                          </span>
+                        )}
+                      </div>
                       <span
                         style={{
                           fontFamily: "var(--font-ibm-plex-mono), monospace",
-                          fontSize: "11.5px",
-                          color: "var(--color-muted)",
-                          background: "var(--color-parchment)",
-                          padding: "2px 7px",
-                          borderRadius: "4px",
+                          fontSize: "11px",
+                          color: "var(--color-ink)",
+                          fontWeight: 600,
                         }}
                       >
-                        {flight.flight_number}
+                        {formatDateTime(flight.arrival_time)}
                       </span>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        marginTop: "4px",
+                      }}
+                    >
+                      <span style={{ fontSize: "11.5px", color: "var(--color-muted)" }}>
+                        {flight.flight_number ? `${flight.flight_number} · ${routeLabel}` : routeLabel}
+                      </span>
+
+                      {flight.is_mine && (
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(flight)}
+                            style={{
+                              background: "none",
+                              border: "none",
+                              color: "var(--color-muted)",
+                              fontSize: "11.5px",
+                              cursor: "pointer",
+                              padding: 0,
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(flight)}
+                            aria-label="Delete flight"
+                            title="Delete flight"
+                            style={{
+                              background: "none",
+                              border: "none",
+                              color: "var(--color-rust)",
+                              cursor: "pointer",
+                              padding: "2px",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              opacity: isHovered ? 1 : 0.7,
+                              transition: "opacity 120ms ease",
+                            }}
+                          >
+                            <X size={14} strokeWidth={2} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {outOfWindow && (
+                      <div
+                        style={{
+                          marginTop: "6px",
+                          background: "rgba(201, 138, 46, 0.08)",
+                          border: "1px solid rgba(201, 138, 46, 0.3)",
+                          borderRadius: "6px",
+                          padding: "4px 8px",
+                          fontSize: "11.5px",
+                          color: "#8A6017",
+                        }}
+                      >
+                        Outside your Trip Window ({tripWindowLabel}).
+                      </div>
                     )}
                   </div>
+                );
+              })}
+            </div>
+          </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(flight)}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "var(--color-muted)",
-                        fontSize: "12px",
-                        cursor: "pointer",
-                        padding: 0,
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(flight)}
-                      aria-label="Delete flight"
-                      title="Delete flight"
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "var(--color-rust)",
-                        cursor: "pointer",
-                        padding: "2px",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        opacity: isHovered ? 1 : 0,
-                        transition: "opacity 120ms ease",
-                        pointerEvents: isHovered ? "auto" : "none",
-                      }}
-                    >
-                      <X size={15} strokeWidth={2} />
-                    </button>
-                  </div>
-                </div>
+          {/* Order of Departure timeline */}
+          <div data-testid="order-of-departure-timeline">
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "10px" }}>
+              <PlaneTakeoff size={14} color="var(--color-gold)" />
+              <span className="eyebrow-label" style={{ color: "var(--color-gold)" }}>
+                Order of Departure
+              </span>
+            </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "20px",
-                    flexWrap: "wrap",
-                    marginTop: "6px",
-                    fontSize: "12.5px",
-                    color: "var(--color-muted)",
-                  }}
-                >
-                  <span>
-                    <strong style={{ color: "var(--color-ink)", fontWeight: 500 }}>Departs:</strong>{" "}
-                    {formatDateTime(flight.departure_time)}
-                  </span>
-                  <span>
-                    <strong style={{ color: "var(--color-ink)", fontWeight: 500 }}>Arrives:</strong>{" "}
-                    {formatDateTime(flight.arrival_time)}
-                  </span>
-                </div>
+            <div
+              style={{
+                borderLeft: "2px solid var(--color-border)",
+                marginLeft: "8px",
+                paddingLeft: "12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              }}
+            >
+              {departuresSorted.map((flight, idx) => {
+                const memberName = flight.user?.name || "Member";
+                const dotColor = getMemberColor(flight.user_id);
+                const routeLabel =
+                  flight.departure_airport || flight.arrival_airport
+                    ? `${flight.departure_airport || "—"} → ${flight.arrival_airport || "—"}`
+                    : "Route not set";
 
-                {outOfWindow && (
+                return (
                   <div
+                    key={`dep-${flight.id}`}
+                    data-testid="departure-timeline-item"
                     style={{
-                      marginTop: "8px",
-                      background: "rgba(201, 138, 46, 0.08)",
-                      border: "1px solid rgba(201, 138, 46, 0.3)",
-                      borderRadius: "6px",
-                      padding: "6px 10px",
-                      fontSize: "12px",
-                      color: "#8A6017",
+                      position: "relative",
+                      background: "#FFFFFF",
+                      border: flight.is_mine
+                        ? "1.5px solid var(--color-ink)"
+                        : "1px solid var(--color-border)",
+                      borderRadius: "9px",
+                      padding: "9px 11px",
                     }}
                   >
-                    Outside your Trip Window ({tripWindowLabel}).
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Other Members */}
-      <div style={{ fontWeight: 600, fontSize: "14px", color: "var(--color-ink)", marginBottom: "8px" }}>
-        Other Members
-      </div>
-      {otherFlights.length === 0 ? (
-        <div
-          style={{
-            border: "1px solid var(--color-border)",
-            borderRadius: "10px",
-            padding: "12px 14px",
-            color: "var(--color-muted)",
-            fontSize: "13px",
-            background: "#FFFFFF",
-          }}
-        >
-          No other members have added flights yet.
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          {otherFlights.map((flight) => {
-            const memberName = flight.user?.name || "Member";
-            const initial = memberName.charAt(0).toUpperCase();
-            const routeLabel =
-              flight.departure_airport || flight.arrival_airport
-                ? `${flight.departure_airport || "—"} → ${flight.arrival_airport || "—"}`
-                : "Route not set";
-
-            return (
-              <div
-                key={flight.id}
-                style={{
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "10px",
-                  padding: "12px 16px",
-                  background: "#FFFFFF",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-                  <span
-                    style={{
-                      width: "22px",
-                      height: "22px",
-                      borderRadius: "50%",
-                      background: "#999",
-                      color: "#fff",
-                      fontSize: "11px",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {initial}
-                  </span>
-                  <span style={{ fontWeight: 600, fontSize: "13.5px" }}>{memberName}</span>
-                  <span style={{ fontSize: "13.5px", color: "var(--color-ink)" }}>{routeLabel}</span>
-                  {flight.flight_number && (
                     <span
                       style={{
-                        fontFamily: "var(--font-ibm-plex-mono), monospace",
-                        fontSize: "11px",
-                        color: "var(--color-muted)",
+                        position: "absolute",
+                        left: "-19px",
+                        top: "14px",
+                        width: "12px",
+                        height: "12px",
+                        borderRadius: "999px",
+                        background: dotColor,
+                        border: "2px solid var(--color-parchment)",
+                      }}
+                    />
+
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
                       }}
                     >
-                      {flight.flight_number}
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "12.5px", color: "var(--color-muted)" }}>
-                  <span>Departs: {formatDateTime(flight.departure_time)}</span>
-                  <span>Arrives: {formatDateTime(flight.arrival_time)}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <span style={{ fontWeight: 600, fontSize: "13px", color: "var(--color-ink)" }}>
+                          {idx + 1}. {memberName}
+                        </span>
+                        {flight.is_mine && (
+                          <span
+                            style={{
+                              background: "var(--color-ink)",
+                              color: "var(--color-parchment)",
+                              fontSize: "10px",
+                              fontWeight: 600,
+                              borderRadius: "4px",
+                              padding: "1px 5px",
+                            }}
+                          >
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        style={{
+                          fontFamily: "var(--font-ibm-plex-mono), monospace",
+                          fontSize: "11px",
+                          color: "var(--color-ink)",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {formatDateTime(flight.departure_time)}
+                      </span>
+                    </div>
+
+                    <div style={{ fontSize: "11.5px", color: "var(--color-muted)", marginTop: "4px" }}>
+                      {flight.flight_number ? `${flight.flight_number} · ${routeLabel}` : routeLabel}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
