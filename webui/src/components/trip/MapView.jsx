@@ -918,7 +918,13 @@ export default function MapView({
 
           {activeTab === "plans" && (
             <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
-              <DayPlanTab trip={trip} spots={spots} memberId={memberId} />
+              <DayPlanTab
+                trip={trip}
+                spots={spots}
+                memberId={memberId}
+                selectedDateIdx={selectedDateIdx}
+                onSelectDateIdx={setSelectedDateIdx}
+              />
             </div>
           )}
 
