@@ -654,13 +654,14 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       markersRef.current.push(accMarker);
     });
 
-    if (hasPoints && !selectedSpotId) {
+    if (hasPoints && !selectedSpotId && !hoveredSpotId) {
       map.fitBounds(bounds);
     }
   }, [
     map,
     mapSpots,
     selectedSpotId,
+    hoveredSpotId,
     relevantAccommodations,
     effectiveActiveId,
     myPlanByDate,
