@@ -6,10 +6,10 @@
 
 **Blocked by:** 01: Single-day number badges in default "Show all days" map view
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Spots assigned to 2+ days render a single "multiple days" icon badge on their map pin (not a list of numbers).
-- [ ] Hovering a Spot pin preserves Spot name, category stamps, address, and note, and displays wrapping `Day N · <short date>` chips in the footer (or `"Not assigned to a day"` if unassigned).
-- [ ] In single-day focus mode, hovering a multi-day Spot lists all assigned days with the focused day highlighted.
-- [ ] The Spot detail popover also displays the Spot's assigned days.
-- [ ] Verified end-to-end with Playwright E2E tests in `e2e/tests/map-dayplans.spec.ts`.
+- [x] Spots assigned to 2+ days render a single "multiple days" icon badge on their map pin (not a list of numbers).
+- [x] Hovering a Spot pin preserves Spot name, category stamps, address, and note, and displays wrapping `Day N · <short date>` chips in the footer (or `"Not assigned to a day"` if unassigned).
+- [x] In single-day focus mode, hovering a multi-day Spot lists all assigned days with the focused day highlighted.
+- [x] The Spot detail popover also displays the Spot's assigned days.
+- [x] Verified end-to-end with Playwright E2E tests in `e2e/tests/map-dayplans.spec.ts`.

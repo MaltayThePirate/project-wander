@@ -6,9 +6,9 @@
 
 **Blocked by:** 01: Single-day number badges in default "Show all days" map view, 02: Multi-day icon badge with hover Day Chips Footer and Spot popover schedule
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Selecting a specific day highlights all Spots assigned to that day (single-day and multi-day) at full contrast.
-- [ ] All Spots not assigned to the selected day (other days and unassigned) are visually greyed out / dimmed.
-- [ ] Switching back to "Show all days" restores full contrast and day badges for all Spots.
-- [ ] Verified end-to-end with Playwright E2E tests in `e2e/tests/map-dayplans.spec.ts`.
+- [x] Selecting a specific day highlights all Spots assigned to that day (single-day and multi-day) at full contrast.
+- [x] All Spots not assigned to the selected day (other days and unassigned) are visually greyed out / dimmed.
+- [x] Switching back to "Show all days" restores full contrast and day badges for all Spots.
+- [x] Verified end-to-end with Playwright E2E tests in `e2e/tests/map-dayplans.spec.ts`.

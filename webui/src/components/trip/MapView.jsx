@@ -1826,6 +1826,36 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                {(() => {
+                  const myDates = rawDates.filter((d) =>
+                    (myPlanByDate[d] || []).some((s) => s.id === selectedSpot.id)
+                  );
+                  if (myDates.length === 0) return null;
+                  const onSelected = selectedDateIdx === null || myDates.includes(selectedRawDate);
+                  const me = members[0] || { name: "N" };
+                  return (
+                    <span
+                      title={`${me.name || "Me"} · ${myDates.map(formatShortDate).join(", ")}`}
+                      style={{
+                        width: "26px",
+                        height: "26px",
+                        borderRadius: "50%",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        flexShrink: 0,
+                        background: onSelected ? "var(--color-ink)" : "#DDD8CE",
+                        color: onSelected ? "#FFFFFF" : "#555",
+                        border: onSelected ? "2px solid #FFFFFF" : "2px solid #A99F8B",
+                        boxShadow: onSelected ? "0 0 0 1.5px var(--color-ink)" : "none",
+                      }}
+                    >
+                      {(me.name || "N").charAt(0).toUpperCase()}
+                    </span>
+                  );
+                })()}
                 {renderDayChips(selectedSpot)}
                 {newlyAddedSpotId === selectedSpot.id &&
                   getSpotDayAssignment(selectedSpot, dayPlansData, rawDates).kind === "none" && (

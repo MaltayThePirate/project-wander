@@ -6,10 +6,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Pure helper maps a Spot + Trip Day Plans + Trip dates to `{ kind: "none" | "single" | "multiple", dayNumbers: number[] }` (1-indexed from `start_date`), covered by `node:test` unit tests.
-- [ ] Map view initializes to "Show all days" by default.
-- [ ] Single-day Spots display their 1-based day-number badge (`1`, `2`, `3`, …) on their map pin.
-- [ ] Unassigned Spots (0 days) appear on the map with no day badge.
-- [ ] Verified end-to-end with Playwright E2E tests in `e2e/tests/map-dayplans.spec.ts`.
+- [x] Pure helper maps a Spot + Trip Day Plans + Trip dates to `{ kind: "none" | "single" | "multiple", dayNumbers: number[] }` (1-indexed from `start_date`), covered by `node:test` unit tests.
+- [x] Map view initializes to "Show all days" by default.
+- [x] Single-day Spots display their 1-based day-number badge (`1`, `2`, `3`, …) on their map pin.
+- [x] Unassigned Spots (0 days) appear on the map with no day badge.
+- [x] Verified end-to-end with Playwright E2E tests in `e2e/tests/map-dayplans.spec.ts`.
