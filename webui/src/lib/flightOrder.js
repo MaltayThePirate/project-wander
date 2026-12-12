@@ -1,11 +1,6 @@
-const MEMBER_PALETTE = [
-  "#2B6E6E", // teal
-  "#B8462F", // rust
-  "#C98A2E", // gold
-  "#7A4FA3", // purple
-  "#3E7A3E", // forest
-  "#2F5D8C", // slate blue
-];
+import { MEMBER_PALETTE, getMemberColor } from "./memberCoordination.js";
+
+export { MEMBER_PALETTE, getMemberColor };
 
 function toTimestamp(isoStr) {
   if (!isoStr) return Number.POSITIVE_INFINITY;
@@ -31,9 +26,4 @@ export function sortFlightsByArrival(flights) {
 export function sortFlightsByDeparture(flights) {
   if (!Array.isArray(flights)) return [];
   return [...flights].sort((a, b) => compareFlights(a, b, "departure_time", "arrival_time"));
-}
-
-export function getMemberColor(userId) {
-  const idx = Math.abs(Number(userId) || 0) % MEMBER_PALETTE.length;
-  return MEMBER_PALETTE[idx];
 }

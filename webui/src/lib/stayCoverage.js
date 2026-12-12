@@ -1,16 +1,11 @@
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { formatShorthandDayLabel } from "./format.js";
 
 /**
  * Format a YYYY-MM-DD date string as shorthand weekday + M/D (e.g., "Mon 5/12") in UTC.
  */
 export function formatNightLabel(dateStr) {
   if (!dateStr) return "";
-  const date = new Date(`${String(dateStr).slice(0, 10)}T00:00:00Z`);
-  if (isNaN(date.getTime())) return String(dateStr);
-  const weekday = WEEKDAYS[date.getUTCDay()];
-  const month = date.getUTCMonth() + 1;
-  const day = date.getUTCDate();
-  return `${weekday} ${month}/${day}`;
+  return formatShorthandDayLabel(String(dateStr)) || String(dateStr);
 }
 
 /**

@@ -4,8 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { apiGet } from "@/lib/api";
 
+export function isMapsUrl(value) {
+  if (!value || typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.toLowerCase();
+    return (
+      host === "maps.app.goo.gl" ||
+      host === "goo.gl" ||
+      host === "maps.google.com" ||
+      host === "maps.apple.com" ||
+      (/^(www\.)?google\.[a-z.]+$/.test(host) && url.pathname.startsWith("/maps"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function PlaceSearchInput({
   onSelectPlace,
+  onPasteMapsUrl,
   placeholder = "Search for a place or address...",
   biasLat = null,
   biasLng = null,
@@ -32,7 +52,7 @@ export default function PlaceSearchInput({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    if (trimmed.length < 2 || (onPasteMapsUrl && isMapsUrl(trimmed))) {
       setResults([]);
       setIsOpen(false);
       return;
@@ -107,6 +127,31 @@ export default function PlaceSearchInput({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onPaste={(e) => {
+            if (!onPasteMapsUrl) return;
+            const pasted = e.clipboardData?.getData("text")?.trim();
+            if (pasted && isMapsUrl(pasted)) {
+              e.preventDefault();
+              setQuery("");
+              setResults([]);
+              setIsOpen(false);
+              setError(null);
+              onPasteMapsUrl(pasted);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && onPasteMapsUrl) {
+              const trimmed = query.trim();
+              if (isMapsUrl(trimmed)) {
+                e.preventDefault();
+                setQuery("");
+                setResults([]);
+                setIsOpen(false);
+                setError(null);
+                onPasteMapsUrl(trimmed);
+              }
+            }
+          }}
           onFocus={() => {
             if (results.length > 0) setIsOpen(true);
           }}

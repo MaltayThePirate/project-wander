@@ -18,7 +18,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
 
     // Add a flight
     await page.getByRole("button", { name: /\+ Add flight/i }).click();
@@ -38,7 +38,7 @@ test.describe("Flights and Stays", () => {
 
     // Reload and verify persistence
     await page.reload();
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
     await expect(arrivalTimeline.getByText(/NH 177/)).toBeVisible();
 
     // Edit the flight
@@ -50,7 +50,7 @@ test.describe("Flights and Stays", () => {
     await expect(arrivalTimeline.getByText(/NH 177/)).not.toBeVisible();
 
     await page.reload();
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
     await expect(arrivalTimeline.getByText(/JL 67/)).toBeVisible();
 
     // Delete the flight (accept window.confirm)
@@ -60,7 +60,7 @@ test.describe("Flights and Stays", () => {
     await expect(page.getByText(/JL 67/)).toHaveCount(0);
 
     await page.reload();
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
     await expect(page.getByText(/JL 67/)).toHaveCount(0);
   });
 
@@ -81,7 +81,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
 
     await page.getByRole("button", { name: /\+ Add flight/i }).click();
     await page.getByPlaceholder("UA 837").fill("UA 837");
@@ -142,7 +142,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
 
     // Order of Arrival: Alice (10:00) before authedMember (18:00)
     const arrivalTimeline = page.getByTestId("order-of-arrival-timeline");
@@ -194,7 +194,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Stays/i }).click();
+    await page.getByTestId("workspace-tab-stays").click();
 
     await expect(page.getByText("Park Hyatt Niseko").first()).toBeVisible();
 
@@ -204,7 +204,7 @@ test.describe("Flights and Stays", () => {
     await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
 
     await page.reload();
-    await page.getByRole("button", { name: /^Stays/i }).click();
+    await page.getByTestId("workspace-tab-stays").click();
     await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
   });
 
@@ -234,7 +234,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Stays/i }).click();
+    await page.getByTestId("workspace-tab-stays").click();
 
     const timeline = page.getByTestId("stays-timeline");
     await expect(timeline).toBeVisible();

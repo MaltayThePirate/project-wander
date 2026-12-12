@@ -19,18 +19,7 @@ export function moveSpot(spots, index, direction) {
   return reorderSpots(spots, index, index + direction);
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-export function formatShorthandDayLabel(isoDate) {
-  if (!isoDate || typeof isoDate !== "string") return "";
-  const datePart = isoDate.slice(0, 10);
-  const d = new Date(`${datePart}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return "";
-  const weekday = WEEKDAYS[d.getUTCDay()];
-  const month = d.getUTCMonth() + 1;
-  const day = d.getUTCDate();
-  return `${weekday} ${month}/${day}`;
-}
+export { formatShorthandDayLabel } from "./format.js";
 
 export function moveSpotAcrossDays(plansByDate, { fromDate, toDate, spotId, toIndex }) {
   if (!plansByDate || !fromDate || !toDate || spotId == null) {

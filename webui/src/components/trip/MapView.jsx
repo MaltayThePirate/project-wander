@@ -26,6 +26,7 @@ import {
   getMemberIconStackData,
   isSpotEmphasizedOnMap,
 } from "@/lib/memberCoordination";
+import { formatShorthandDayLabel } from "@/lib/format";
 
 const PANEL_WIDTH_STORAGE_KEY = "wander:master-spots-panel-width";
 
@@ -1048,7 +1049,7 @@ export default function MapView({
 
           {activeTab === "spots" && (
           <>
-          {/* Quick-add Spot via Google Places search */}
+          {/* Quick-add Spot via Google Places search or Maps URL paste */}
           <div
             style={{
               padding: "10px 12px",
@@ -1059,10 +1060,20 @@ export default function MapView({
           >
             <PlaceSearchInput
               onSelectPlace={(place) => onSelectPlace && onSelectPlace(place)}
+              onPasteMapsUrl={(url) => {
+                setQuickAddError(null);
+                quickAddMutation.mutate({ sourceUrl: url, fromModal: false });
+              }}
               placeholder="Search for a place or address..."
               biasLat={viewportBias.lat}
               biasLng={viewportBias.lng}
+              disabled={quickAddMutation.isPending}
             />
+            {quickAddError && (
+              <div style={{ marginTop: "6px", fontSize: "12px", color: "#B84A39" }}>
+                {quickAddError}
+              </div>
+            )}
           </div>
 
           {/* Day Selector Pill Strip */}
@@ -1102,10 +1113,12 @@ export default function MapView({
             </button>
             {rawDates.map((iso, idx) => {
               const isSelected = selectedDateIdx === idx;
+              const label = formatShorthandDayLabel(iso) || formattedDates[idx] || iso;
               return (
                 <button
                   key={iso}
                   type="button"
+                  data-testid={`panel-day-pill-${iso}`}
                   onClick={() => setSelectedDateIdx(idx)}
                   aria-pressed={isSelected}
                   style={{
@@ -1113,7 +1126,7 @@ export default function MapView({
                     border: isSelected
                       ? "1.5px solid var(--color-ink)"
                       : "1.5px solid var(--color-border)",
-                    borderRadius: "10px",
+                    borderRadius: "9999px",
                     padding: "4px 10px",
                     background: isSelected ? "var(--color-ink)" : "#FFFFFF",
                     color: isSelected ? "#FFFFFF" : "var(--color-ink)",
@@ -1122,102 +1135,87 @@ export default function MapView({
                     fontWeight: 600,
                     cursor: "pointer",
                     whiteSpace: "nowrap",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    lineHeight: 1.15,
                   }}
                 >
-                  <span>{`Day ${idx + 1}`}</span>
-                  <span
-                    style={{
-                      fontSize: "10px",
-                      fontWeight: 400,
-                      opacity: isSelected ? 0.85 : 0.7,
-                    }}
-                  >
-                    {formattedDates[idx]}
-                  </span>
+                  {label}
                 </button>
               );
             })}
           </div>
 
           {/* Category Filter Pills */}
-          {allCategories.length > 0 && (
-            <div
-              data-testid="panel-category-filters"
-              style={{
-                display: "flex",
-                gap: "5px",
-                flexWrap: "wrap",
-                alignItems: "center",
-                padding: "8px 12px",
-                borderBottom: "1px solid var(--color-border)",
-                flexShrink: 0,
-              }}
-            >
-              {allCategories.map((cat) => {
-                const isActive = activeCategories.includes(cat);
-                const color = categoryColors[cat] || "#2B6E6E";
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => toggleCategory(cat)}
-                    aria-pressed={isActive}
-                    style={{
-                      border: `1.5px solid ${color}`,
-                      background: isActive ? color : "#FFFFFF",
-                      color: isActive ? "#FFFFFF" : color,
-                      borderRadius: "20px",
-                      padding: "2px 9px",
-                      fontFamily: "var(--font-inter), sans-serif",
-                      fontSize: "11.5px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-              {activeCategories.length > 0 && (
+          <div
+            data-testid="panel-category-filters"
+            style={{
+              display: "flex",
+              gap: "5px",
+              flexWrap: "wrap",
+              alignItems: "center",
+              padding: "8px 12px",
+              borderBottom: "1px solid var(--color-border)",
+              flexShrink: 0,
+            }}
+          >
+            {allCategories.map((cat) => {
+              const isActive = activeCategories.includes(cat);
+              const color = categoryColors[cat] || "#2B6E6E";
+              return (
                 <button
+                  key={cat}
                   type="button"
-                  onClick={() => setActiveCategories([])}
+                  onClick={() => toggleCategory(cat)}
+                  aria-pressed={isActive}
                   style={{
-                    border: "none",
-                    background: "none",
-                    color: "var(--color-muted)",
+                    border: `1.5px solid ${color}`,
+                    background: isActive ? color : "#FFFFFF",
+                    color: isActive ? "#FFFFFF" : color,
+                    borderRadius: "20px",
+                    padding: "2px 9px",
+                    fontFamily: "var(--font-inter), sans-serif",
                     fontSize: "11.5px",
+                    fontWeight: 600,
                     cursor: "pointer",
-                    textDecoration: "underline",
                   }}
                 >
-                  Clear
+                  {cat}
                 </button>
-              )}
+              );
+            })}
+            {activeCategories.length > 0 && (
               <button
                 type="button"
-                data-testid="manage-categories-button"
-                aria-label="Manage categories"
-                onClick={() => setShowManageCategories(true)}
+                onClick={() => setActiveCategories([])}
                 style={{
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "999px",
-                  padding: "2px 9px",
+                  border: "none",
+                  background: "none",
+                  color: "var(--color-muted)",
                   fontSize: "11.5px",
-                  fontWeight: 500,
-                  background: showManageCategories ? "var(--color-ink)" : "transparent",
-                  color: showManageCategories ? "var(--color-parchment)" : "var(--color-muted)",
                   cursor: "pointer",
+                  textDecoration: "underline",
                 }}
               >
-                Manage
+                Clear
               </button>
-            </div>
-          )}
+            )}
+            <button
+              type="button"
+              data-testid="manage-categories-button"
+              aria-label="Manage categories"
+              onClick={() => setShowManageCategories(true)}
+              style={{
+                border: "1px solid var(--color-border)",
+                borderRadius: "999px",
+                padding: "2px 9px",
+                fontSize: "11.5px",
+                fontWeight: 500,
+                background: showManageCategories ? "var(--color-ink)" : "transparent",
+                color: showManageCategories ? "var(--color-parchment)" : "var(--color-muted)",
+                cursor: "pointer",
+              }}
+            >
+              Manage
+            </button>
+          </div>
 
           {showManageCategories && (
             <EditCategoriesModal
@@ -1636,6 +1634,55 @@ export default function MapView({
                 testId={`pin-hover-member-stack-${hoveredSpot.id}`}
               />
             </div>
+            {(spotMemberDaysMap[hoveredSpot.id] || []).length > 0 && (
+              <div
+                data-testid={`pin-hover-member-details-${hoveredSpot.id}`}
+                style={{
+                  paddingTop: "4px",
+                  borderTop: "1px solid var(--color-border)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "3px",
+                }}
+              >
+                {(spotMemberDaysMap[hoveredSpot.id] || []).map((entry) => (
+                  <div
+                    key={`${entry.memberId}-${entry.date}`}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      fontSize: "11.5px",
+                      color: "var(--color-ink)",
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        fontWeight: 500,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          background: entry.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      {entry.name}
+                    </span>
+                    <span style={{ color: "var(--color-muted)", whiteSpace: "nowrap" }}>
+                      {entry.dayLabel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

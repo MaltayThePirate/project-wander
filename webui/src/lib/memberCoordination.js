@@ -1,16 +1,17 @@
-import { formatShorthandDayLabel } from "./dayPlanReorder.js";
+import { formatShorthandDayLabel } from "./format.js";
 
-const MEMBER_PALETTE = [
-  "#2B6E6E",
-  "#C86D51",
-  "#4A6FA5",
-  "#7C3AED",
-  "#D97706",
-  "#059669",
+export const MEMBER_PALETTE = [
+  "#2B6E6E", // teal
+  "#B8462F", // rust
+  "#C98A2E", // gold
+  "#7A4FA3", // purple
+  "#3E7A3E", // forest
+  "#2F5D8C", // slate blue
 ];
 
-export function getMemberColor(index = 0) {
-  return MEMBER_PALETTE[Math.abs(index) % MEMBER_PALETTE.length];
+export function getMemberColor(userId = 0) {
+  const idx = Math.abs(Number(userId) || 0) % MEMBER_PALETTE.length;
+  return MEMBER_PALETTE[idx];
 }
 
 export function getMemberInitials(member) {
@@ -25,7 +26,7 @@ export function buildSpotMemberDays(allMembersDayPlans = [], rawDates = []) {
   (allMembersDayPlans || []).forEach((entry, memberIdx) => {
     const member = entry?.member;
     if (!member) return;
-    const color = getMemberColor(memberIdx);
+    const color = getMemberColor(member.id ?? memberIdx);
     const initials = getMemberInitials(member);
     const name = member.name || member.email || `Member ${member.id}`;
 

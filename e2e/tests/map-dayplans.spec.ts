@@ -150,29 +150,28 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(page.getByRole("button", { name: "Map view" })).toHaveCount(0);
 
     // 4-tab sidebar: Spots, Stays, Plans, Flights
-    const tabNav = page.getByTestId("workspace-sidebar-tabs");
-    await expect(tabNav.getByRole("button", { name: /^Spots/i })).toBeVisible();
-    await expect(tabNav.getByRole("button", { name: /^Stays/i })).toBeVisible();
-    await expect(tabNav.getByRole("button", { name: /^Plans/i })).toBeVisible();
-    await expect(tabNav.getByRole("button", { name: /^Flights/i })).toBeVisible();
+    await expect(page.getByTestId("workspace-tab-spots")).toBeVisible();
+    await expect(page.getByTestId("workspace-tab-stays")).toBeVisible();
+    await expect(page.getByTestId("workspace-tab-plans")).toBeVisible();
+    await expect(page.getByTestId("workspace-tab-flights")).toBeVisible();
 
     // Spots tab is active by default
     await expect(page.getByPlaceholder("Search for a place or address...")).toBeVisible();
     await expect(page.getByRole("button", { name: "All Days" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Day 1" })).toBeVisible();
+    await expect(page.getByTestId("panel-day-pill-2026-06-01")).toHaveText("Mon 6/1");
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
 
     // Switching tabs keeps map visible
-    await tabNav.getByRole("button", { name: /^Stays/i }).click();
+    await page.getByTestId("workspace-tab-stays").click();
     await expect(page.getByTestId("map-canvas")).toBeVisible();
 
-    await tabNav.getByRole("button", { name: /^Plans/i }).click();
+    await page.getByTestId("workspace-tab-plans").click();
     await expect(page.getByTestId("map-canvas")).toBeVisible();
 
-    await tabNav.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
     await expect(page.getByTestId("map-canvas")).toBeVisible();
 
-    await tabNav.getByRole("button", { name: /^Spots/i }).click();
+    await page.getByTestId("workspace-tab-spots").click();
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
     await expect(page.getByTestId("map-canvas")).toBeVisible();
   });
@@ -299,7 +298,7 @@ test.describe("Map View and Day Plan assignment", () => {
 
     // Select the spot in the list first, then select Day 2 in the date strip
     await page.getByText("Osaka Castle").first().click();
-    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
+    await page.getByTestId("panel-day-pill-2026-06-02").click();
 
     // Assign to day plan for Jun 2
     const addButton = page.getByRole("button", { name: /Add to my plan for/i });
@@ -313,7 +312,7 @@ test.describe("Map View and Day Plan assignment", () => {
     // Reload and verify persistence
     await page.reload();
     await page.getByText("Osaka Castle").first().click();
-    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
+    await page.getByTestId("panel-day-pill-2026-06-02").click();
 
     const removeButton = page.getByRole("button", {
       name: /Remove from my plan for/i,
@@ -329,7 +328,7 @@ test.describe("Map View and Day Plan assignment", () => {
     // Reload and verify unassignment persisted
     await page.reload();
     await page.getByText("Osaka Castle").first().click();
-    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
+    await page.getByTestId("panel-day-pill-2026-06-02").click();
     await expect(
       page.getByRole("button", { name: /Add to my plan for/i })
     ).toBeVisible();
@@ -366,7 +365,7 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.goto(`/trips/${tripId}`);
 
     // Select Jun 2 where both accommodations overlap
-    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
+    await page.getByTestId("panel-day-pill-2026-06-02").click();
 
     await expect(
       page.getByText(/2 stays overlap\. Choose the active one:/i)
@@ -917,8 +916,8 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.goto(`/trips/${tripId}`);
 
     // Switch to Day 1 (Day 2 Spot is already seeded on Day 2, and unselected)
-    await page.getByRole("button", { name: /Day 1 Jun/i }).click();
-    await expect(page.getByRole("button", { name: /Day 1 Jun/i })).toHaveAttribute(
+    await page.getByTestId("panel-day-pill-2026-06-01").click();
+    await expect(page.getByTestId("panel-day-pill-2026-06-01")).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -1002,7 +1001,7 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.goto(`/trips/${tripId}`);
 
     // Select Day 4 (no spots on Day 4's plan)
-    await page.getByRole("button", { name: /Day 4 Jun/i }).click();
+    await page.getByTestId("panel-day-pill-2026-06-04").click();
     await expect(page.getByText("No spots match the current filter.")).toBeVisible();
 
     const activeMarkers = await page.evaluate(() => {
@@ -1269,7 +1268,7 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(hoverCard.getByText("Not assigned to a day")).toBeVisible();
 
     // Switch to Day 1 focus mode -> hovering multi-day Spot lists all assigned days with Day 1 highlighted
-    await page.getByRole("button", { name: /Day 1 Jun/i }).click();
+    await page.getByTestId("panel-day-pill-2026-06-01").click();
     await page.evaluate(() => {
       const all =
         (
@@ -1412,8 +1411,8 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.evaluate(() => {
       (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
     });
-    await page.getByRole("button", { name: /Day 1 Jun/i }).click();
-    await expect(page.getByRole("button", { name: /Day 1 Jun/i })).toHaveAttribute(
+    await page.getByTestId("panel-day-pill-2026-06-01").click();
+    await expect(page.getByTestId("panel-day-pill-2026-06-01")).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -1433,8 +1432,8 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.evaluate(() => {
       (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
     });
-    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
-    await expect(page.getByRole("button", { name: /Day 2 Jun/i })).toHaveAttribute(
+    await page.getByTestId("panel-day-pill-2026-06-02").click();
+    await expect(page.getByTestId("panel-day-pill-2026-06-02")).toHaveAttribute(
       "aria-pressed",
       "true"
     );
