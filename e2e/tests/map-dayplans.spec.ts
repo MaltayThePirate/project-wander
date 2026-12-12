@@ -1248,4 +1248,164 @@ test.describe("Map View and Day Plan assignment", () => {
     await expect(popover.getByText("Day 1 · Jun 1")).toBeVisible();
     await expect(popover.getByText("Day 3 · Jun 3")).toBeVisible();
   });
+
+  test("highlights on-day single-day and multi-day Spots, dims off-day and unassigned Spots, and restores full contrast and badges on All Days", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Single Day Focus Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Day 1 Temple",
+              category_names: ["Culture"],
+              latitude: 35.7148,
+              longitude: 139.7967,
+            },
+            {
+              name: "Shibuya Hub",
+              category_names: ["Sightseeing"],
+              latitude: 35.6595,
+              longitude: 139.7004,
+            },
+            {
+              name: "Ginza Walk",
+              category_names: ["Shopping"],
+              latitude: 35.6717,
+              longitude: 139.7649,
+            },
+            {
+              name: "Unassigned Cafe",
+              category_names: ["Food"],
+              latitude: 35.6764,
+              longitude: 139.6993,
+            },
+          ],
+          day_plans: [
+            { date: "2026-06-01", spot_names: ["Day 1 Temple", "Shibuya Hub"] },
+            { date: "2026-06-02", spot_names: ["Ginza Walk"] },
+            { date: "2026-06-03", spot_names: ["Shibuya Hub", "Ginza Walk"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    await expect(page.getByRole("button", { name: "All Days" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    // Wait for day plans to load and badges to render
+    await expect
+      .poll(async () => {
+        const markers = await getCapturedSvgMarkers(page);
+        return (
+          markers.some((m) => m.title === "Day 1 Temple" && m.svg.includes('data-day-badge="1"')) &&
+          markers.some(
+            (m) => m.title === "Shibuya Hub" && m.svg.includes('data-day-badge="multiple"')
+          )
+        );
+      })
+      .toBe(true);
+
+    const getLatestByTitle = async () => {
+      const latest = (await getCapturedSvgMarkers(page)).slice(-4);
+      expect(latest.length).toBe(4);
+      return Object.fromEntries(latest.map((m) => [m.title!, m]));
+    };
+
+    const expectHighlighted = (marker: { title?: string; svg: string; zIndex?: number }) => {
+      expect(marker.svg, `Expected "${marker.title}" to be full contrast`).not.toContain(
+        'fill="#94A3B8"'
+      );
+      expect(marker.svg, `Expected "${marker.title}" opacity 1`).toContain('<g opacity="1"');
+    };
+
+    const expectDimmed = (marker: { title?: string; svg: string; zIndex?: number }) => {
+      expect(marker.svg, `Expected "${marker.title}" to be greyed out`).toContain(
+        'fill="#94A3B8"'
+      );
+      expect(marker.svg, `Expected "${marker.title}" dimmed opacity`).toContain(
+        '<g opacity="0.85"'
+      );
+    };
+
+    // Select Day 1 -> Day 1 Temple (single-day) & Shibuya Hub (multi-day on Day 1) highlighted;
+    // Ginza Walk (multi-day off-day) & Unassigned Cafe dimmed
+    await page.evaluate(() => {
+      (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
+    });
+    await page.getByRole("button", { name: /Day 1 Jun/i }).click();
+    await expect(page.getByRole("button", { name: /Day 1 Jun/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await expect
+      .poll(async () => (await getCapturedSvgMarkers(page)).length)
+      .toBeGreaterThanOrEqual(4);
+
+    const day1Pins = await getLatestByTitle();
+    expectHighlighted(day1Pins["Day 1 Temple"]);
+    expectHighlighted(day1Pins["Shibuya Hub"]);
+    expectDimmed(day1Pins["Ginza Walk"]);
+    expectDimmed(day1Pins["Unassigned Cafe"]);
+    expect(day1Pins["Day 1 Temple"].zIndex!).toBeGreaterThan(day1Pins["Ginza Walk"].zIndex!);
+
+    // Select Day 2 -> Ginza Walk (multi-day on Day 2) highlighted; all others dimmed
+    await page.evaluate(() => {
+      (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
+    });
+    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
+    await expect(page.getByRole("button", { name: /Day 2 Jun/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await expect
+      .poll(async () => (await getCapturedSvgMarkers(page)).length)
+      .toBeGreaterThanOrEqual(4);
+
+    const day2Pins = await getLatestByTitle();
+    expectHighlighted(day2Pins["Ginza Walk"]);
+    expectDimmed(day2Pins["Day 1 Temple"]);
+    expectDimmed(day2Pins["Shibuya Hub"]);
+    expectDimmed(day2Pins["Unassigned Cafe"]);
+
+    // Switch back to "All Days" -> restores full contrast and day badges for all Spots
+    await page.evaluate(() => {
+      (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
+    });
+    await page.getByRole("button", { name: "All Days" }).click();
+    await expect(page.getByRole("button", { name: "All Days" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await expect
+      .poll(async () => (await getCapturedSvgMarkers(page)).length)
+      .toBeGreaterThanOrEqual(4);
+
+    const allDaysPins = await getLatestByTitle();
+    expectHighlighted(allDaysPins["Day 1 Temple"]);
+    expectHighlighted(allDaysPins["Shibuya Hub"]);
+    expectHighlighted(allDaysPins["Ginza Walk"]);
+    expectHighlighted(allDaysPins["Unassigned Cafe"]);
+
+    expect(allDaysPins["Day 1 Temple"].svg).toContain('data-day-badge="1"');
+    expect(allDaysPins["Shibuya Hub"].svg).toContain('data-day-badge="multiple"');
+    expect(allDaysPins["Ginza Walk"].svg).toContain('data-day-badge="multiple"');
+    expect(allDaysPins["Unassigned Cafe"].svg).not.toContain("data-day-badge");
+  });
 });

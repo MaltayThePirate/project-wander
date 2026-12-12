@@ -621,7 +621,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
         map,
         title: spot.name,
         icon: svgIcon,
-        zIndex: isSelected ? 200 : isHovered ? 150 : 10,
+        zIndex: isSelected ? 200 : isHovered ? 150 : isGreyedOut ? 5 : 10,
       });
 
       marker.addListener("click", () => {
