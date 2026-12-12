@@ -4,11 +4,17 @@ import { useState, useRef, useEffect } from "react";
 import { MapPin, ExternalLink, Plus, Check } from "lucide-react";
 import DeleteButton from "@/components/ui/DeleteButton";
 import SpotPhoto from "@/components/trip/SpotPhoto";
+import MemberIconStack from "@/components/trip/MemberIconStack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
 
-export default function SpotCard({ spot, categories: tripCategories = [], currentUserId = 1 }) {
+export default function SpotCard({
+  spot,
+  categories: tripCategories = [],
+  currentUserId = 1,
+  memberDays = [],
+}) {
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -135,15 +141,25 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
     >
       <SpotPhoto spot={spot} width="100%" height="140px" />
 
-      {/* Header: Spot name + inline/wrapping category tags + '+' picker */}
+      {/* Header: Spot name + inline/wrapping category tags + '+' picker + MemberIconStack */}
       <div
         style={{
           display: "flex",
           flexWrap: "wrap",
           alignItems: "center",
+          justifyContent: "space-between",
           gap: "4px 8px",
         }}
       >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "4px 8px",
+            minWidth: 0,
+          }}
+        >
         <span
           style={{
             fontWeight: 600,
@@ -362,6 +378,13 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
             </div>
           )}
         </div>
+        </div>
+        <MemberIconStack
+          memberDays={memberDays}
+          size={20}
+          tooltipAlign="right"
+          testId={`spot-member-stack-${spot.id}`}
+        />
       </div>
 
       {/* Address */}

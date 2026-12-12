@@ -13,6 +13,7 @@ import AccommodationSummary from "@/components/trip/AccommodationSummary";
 import DayPlanTab from "@/components/trip/DayPlanTab";
 import FlightSummary from "@/components/trip/FlightSummary";
 import SpotCard from "@/components/trip/SpotCard";
+import MemberIconStack from "@/components/trip/MemberIconStack";
 import {
   DEFAULT_PANEL_WIDTH,
   clampPanelWidth,
@@ -20,6 +21,11 @@ import {
 } from "@/lib/panelResize";
 import { groupSpotsByCategory, groupSpotsByDay } from "@/lib/spotGrouping";
 import { getSpotDayAssignment } from "@/lib/spotDayAssignment";
+import {
+  buildSpotMemberDays,
+  getMemberIconStackData,
+  isSpotEmphasizedOnMap,
+} from "@/lib/memberCoordination";
 
 const PANEL_WIDTH_STORAGE_KEY = "wander:master-spots-panel-width";
 
@@ -129,11 +135,12 @@ export default function MapView({
 }) {
   const tripId = trip?.id;
   const members = trip?.members || [];
-  const memberId = members[0]?.id || 1;
+  const memberId = trip?.current_user_id || members[0]?.id || 1;
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState("spots"); // "spots" | "stays" | "plans" | "flights"
   const [showManageCategories, setShowManageCategories] = useState(false);
+  const [showEveryone, setShowEveryone] = useState(false);
 
   const mapRef = useRef(null);
   const [map, setMap] = useState(null);
@@ -290,6 +297,28 @@ export default function MapView({
   });
   const dayPlansData = dayPlansQuery.data || [];
 
+  // Fetch day plans for all trip members (for cross-member coordination)
+  const memberIdsKey = members.map((m) => m.id).join(",");
+  const allMembersDayPlansQuery = useQuery({
+    queryKey: ["trip", tripId, "all-members-day-plans", memberIdsKey],
+    queryFn: async () => {
+      const results = await Promise.all(
+        members.map(async (m) => ({
+          member: m,
+          dayPlans: (await apiGet(`/trips/${tripId}/day-plans/${m.id}`)) || [],
+        }))
+      );
+      return results;
+    },
+    enabled: !!tripId && members.length > 0,
+  });
+  const allMembersDayPlans = allMembersDayPlansQuery.data || [];
+
+  const spotMemberDaysMap = useMemo(
+    () => buildSpotMemberDays(allMembersDayPlans, rawDates),
+    [allMembersDayPlans, rawDates]
+  );
+
   // Map date -> my day plan spots
   const myPlanByDate = useMemo(() => {
     const mapObj = {};
@@ -418,6 +447,7 @@ export default function MapView({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["trip", tripId, "day-plans", memberId] });
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "all-members-day-plans"] });
       queryClient.invalidateQueries({ queryKey: ["trip", tripId, "day-plan"] });
     },
   });
@@ -602,18 +632,30 @@ export default function MapView({
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
       const isActivePin = isSelected || isHovered;
-      const isGreyedOut = (selectedDateIdx !== null && status !== "on-day") || isDimmedByCategory;
+      const isEmphasizedByDay = isSpotEmphasizedOnMap({
+        spotId: spot.id,
+        selectedDateIdx,
+        rawDates,
+        myPlanByDate,
+        allMembersDayPlans,
+        showEveryone,
+      });
+      const isGreyedOut = (selectedDateIdx !== null && !isEmphasizedByDay) || isDimmedByCategory;
       const dayAssignment = getSpotDayAssignment(spot, dayPlansData, rawDates);
       const singleDayNumber =
         dayAssignment.kind === "single" ? dayAssignment.dayNumbers[0] : null;
       const isMultipleDays = dayAssignment.kind === "multiple";
       const hasDayBadge = singleDayNumber !== null || isMultipleDays;
+      const spotMemberDays = spotMemberDaysMap[spot.id] || [];
+      const hasMemberOverlap = spotMemberDays.length > 1;
+      const { visible: pinVisibleMembers, overflow: pinMemberOverflow } =
+        getMemberIconStackData(spotMemberDays, 2);
       const pinFill = isGreyedOut ? "#94A3B8" : catColor;
       const radius = isSelected ? 15 : isHovered ? 13 : isEmphasizedByCategory ? 12 : 11;
       const strokeWidth = isSelected ? 3 : 2.5;
       const strokeColor = isActivePin ? "#0F172A" : "#FFFFFF";
       const opacity = isDimmedByCategory ? 0.45 : isGreyedOut ? 0.85 : 1;
-      const pad = isActivePin ? 10 : hasDayBadge ? 9 : 6;
+      const pad = isActivePin ? 10 : hasDayBadge || hasMemberOverlap ? 11 : 6;
       const svgSize = (radius + strokeWidth + pad) * 2;
       const center = svgSize / 2;
       const glyphRadius = isSelected ? 4.5 : 3.5;
@@ -637,6 +679,26 @@ export default function MapView({
         </g>`
           : "";
 
+      const memberBadgeY = center + radius * 0.72;
+      const memberBadgeStartX = center + radius * 0.35;
+      const memberBadgeMarkup = hasMemberOverlap
+        ? `<g data-member-stack="true" data-member-count="${spotMemberDays.length}">
+          ${pinVisibleMembers
+            .map((md, idx) => {
+              const cx = memberBadgeStartX + idx * 7;
+              return `<circle cx="${cx}" cy="${memberBadgeY}" r="5.5" fill="${md.color}" stroke="#FFFFFF" stroke-width="1.2" />
+              <text x="${cx}" y="${memberBadgeY}" text-anchor="middle" dominant-baseline="central" fill="#FAF7F1" font-family="Inter, system-ui, sans-serif" font-size="6.5" font-weight="700">${md.initials}</text>`;
+            })
+            .join("")}
+          ${
+            pinMemberOverflow > 0
+              ? `<circle cx="${memberBadgeStartX + pinVisibleMembers.length * 7}" cy="${memberBadgeY}" r="5.5" fill="#1F2E35" stroke="#FFFFFF" stroke-width="1.2" />
+              <text x="${memberBadgeStartX + pinVisibleMembers.length * 7}" y="${memberBadgeY}" text-anchor="middle" dominant-baseline="central" fill="#FAF7F1" font-family="Inter, system-ui, sans-serif" font-size="5.5" font-weight="700">+${pinMemberOverflow}</text>`
+              : ""
+          }
+        </g>`
+        : "";
+
       const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgSize}" height="${svgSize}" viewBox="0 0 ${svgSize} ${svgSize}">
         <defs>
           <filter id="pin-shadow" x="-30%" y="-30%" width="160%" height="160%">
@@ -648,6 +710,7 @@ export default function MapView({
           <circle cx="${center}" cy="${center}" r="${radius}" fill="${pinFill}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
           <circle cx="${center}" cy="${center}" r="${glyphRadius}" fill="#FFFFFF" />
           ${dayBadgeMarkup}
+          ${memberBadgeMarkup}
         </g>
       </svg>`;
 
@@ -740,6 +803,9 @@ export default function MapView({
     activeTab,
     myPlanByDate,
     dayPlansData,
+    allMembersDayPlans,
+    spotMemberDaysMap,
+    showEveryone,
     rawDates,
     selectedDateIdx,
     selectedRawDate,
@@ -966,6 +1032,10 @@ export default function MapView({
                 memberId={memberId}
                 selectedDateIdx={selectedDateIdx}
                 onSelectDateIdx={setSelectedDateIdx}
+                showEveryone={showEveryone}
+                onToggleShowEveryone={setShowEveryone}
+                allMembersDayPlans={allMembersDayPlans}
+                spotMemberDaysMap={spotMemberDaysMap}
               />
             </div>
           )}
@@ -1253,6 +1323,7 @@ export default function MapView({
                         spot={spot}
                         categories={categoriesQuery.data || []}
                         currentUserId={trip.current_user_id}
+                        memberDays={spotMemberDaysMap[spot.id] || []}
                       />
                     </div>
                   );
@@ -1551,9 +1622,19 @@ export default function MapView({
               style={{
                 paddingTop: "4px",
                 borderTop: "1px solid var(--color-border)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
               }}
             >
               {renderDayChips(hoveredSpot)}
+              <MemberIconStack
+                memberDays={spotMemberDaysMap[hoveredSpot.id] || []}
+                size={20}
+                tooltipAlign="right"
+                testId={`pin-hover-member-stack-${hoveredSpot.id}`}
+              />
             </div>
           </div>
         )}

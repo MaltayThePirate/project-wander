@@ -10,6 +10,8 @@ import {
   formatShorthandDayLabel,
   moveSpotAcrossDays,
 } from "@/lib/dayPlanReorder";
+import { buildLayeredDaySpots } from "@/lib/memberCoordination";
+import MemberIconStack from "@/components/trip/MemberIconStack";
 
 export default function DayPlanTab({
   trip,
@@ -17,12 +19,25 @@ export default function DayPlanTab({
   memberId,
   selectedDateIdx: controlledSelectedDateIdx,
   onSelectDateIdx,
+  showEveryone: controlledShowEveryone,
+  onToggleShowEveryone,
+  allMembersDayPlans = [],
+  spotMemberDaysMap = {},
 }) {
   const queryClient = useQueryClient();
   const [uncontrolledDateIdx, setUncontrolledDateIdx] = useState(null);
   const isControlled = onSelectDateIdx !== undefined;
   const selectedDateIdx = isControlled ? controlledSelectedDateIdx : uncontrolledDateIdx;
   const setSelectedDateIdx = isControlled ? onSelectDateIdx : setUncontrolledDateIdx;
+
+  const [uncontrolledShowEveryone, setUncontrolledShowEveryone] = useState(false);
+  const isShowEveryoneControlled = onToggleShowEveryone !== undefined;
+  const showEveryone = isShowEveryoneControlled
+    ? Boolean(controlledShowEveryone)
+    : uncontrolledShowEveryone;
+  const toggleShowEveryone = isShowEveryoneControlled
+    ? () => onToggleShowEveryone(!showEveryone)
+    : () => setUncontrolledShowEveryone((v) => !v);
 
   const [pickerDate, setPickerDate] = useState(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
@@ -116,6 +131,8 @@ export default function DayPlanTab({
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "day-plans", memberId] });
       queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "day-plan"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", trip?.id, "all-members-day-plans"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", String(trip?.id), "all-members-day-plans"] });
     },
   });
 
@@ -186,6 +203,7 @@ export default function DayPlanTab({
   };
 
   const handleDropOnSpot = (e, toDate, toIndex) => {
+    if (showEveryone) return;
     e.preventDefault();
     e.stopPropagation();
     const payload = readDragPayload(e);
@@ -204,6 +222,7 @@ export default function DayPlanTab({
   };
 
   const handleDropOnDaySection = (e, toDate) => {
+    if (showEveryone) return;
     e.preventDefault();
     const payload = readDragPayload(e);
     clearDragState();
@@ -223,6 +242,71 @@ export default function DayPlanTab({
 
   return (
     <div>
+      {/* Lightswitch Toggle: "Show everyone" */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: "10px",
+        }}
+      >
+        <label
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            cursor: "pointer",
+            userSelect: "none",
+          }}
+        >
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showEveryone}
+            aria-label="Show everyone"
+            data-testid="show-everyone-toggle"
+            onClick={toggleShowEveryone}
+            style={{
+              position: "relative",
+              width: "36px",
+              height: "20px",
+              borderRadius: "999px",
+              border: "none",
+              background: showEveryone ? "var(--color-teal, #2B6E6E)" : "#D4CEC0",
+              cursor: "pointer",
+              transition: "background 150ms ease",
+              padding: 0,
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                position: "absolute",
+                top: "2px",
+                left: showEveryone ? "18px" : "2px",
+                width: "16px",
+                height: "16px",
+                borderRadius: "999px",
+                background: "#FFFFFF",
+                boxShadow: "0 1px 3px rgba(0,0,0,0.25)",
+                transition: "left 150ms ease",
+              }}
+            />
+          </button>
+          <span style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--color-ink)" }}>
+            Show everyone
+          </span>
+        </label>
+
+        <span
+          data-testid="plans-drag-hint"
+          style={{ fontSize: "11px", color: "var(--color-muted)" }}
+        >
+          {showEveryone ? "Drag locked" : "Drag to reorder or move days"}
+        </span>
+      </div>
+
       {/* Day Selector Pills: All + Shorthand weekday M/D */}
       <div
         data-testid="plans-day-selector"
@@ -303,8 +387,14 @@ export default function DayPlanTab({
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           {visibleDates.map((iso) => {
             const label = formatShorthandDayLabel(iso);
-            const daySpots = plansByDate[iso] || [];
-            const isSectionDropTarget = dragOverDate === iso;
+            const myDaySpots = plansByDate[iso] || [];
+            const daySpotRows = buildLayeredDaySpots({
+              date: iso,
+              mySpots: myDaySpots,
+              allMembersDayPlans,
+              showEveryone,
+            });
+            const isSectionDropTarget = !showEveryone && dragOverDate === iso;
             const { accommodations: dayAccommodations, flights: dayFlights } = getDayContext({
               date: iso,
               accommodations: accommodationsQuery.data ?? [],
@@ -317,6 +407,7 @@ export default function DayPlanTab({
                 data-testid={`plans-day-section-${iso}`}
                 data-day-date={iso}
                 onDragOver={(e) => {
+                  if (showEveryone) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "move";
                   if (dragOverDate !== iso) setDragOverDate(iso);
@@ -355,7 +446,7 @@ export default function DayPlanTab({
                       {label}
                     </h3>
                     <span style={{ fontSize: "12px", color: "var(--color-muted)" }}>
-                      ({daySpots.length} {daySpots.length === 1 ? "spot" : "spots"})
+                      ({daySpotRows.length} {daySpotRows.length === 1 ? "spot" : "spots"})
                     </span>
                   </div>
                   <button
@@ -443,7 +534,7 @@ export default function DayPlanTab({
                 )}
 
                 {/* Spots List or Empty Drop Zone */}
-                {daySpots.length === 0 ? (
+                {daySpotRows.length === 0 ? (
                   <div
                     data-testid={`plans-day-empty-${iso}`}
                     style={{
@@ -464,23 +555,33 @@ export default function DayPlanTab({
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    {daySpots.map((spot, idx) => {
+                    {daySpotRows.map(({ spot, inMyPlan }, idx) => {
                       const spotCategories = spot.categories || [];
                       const isFirst = idx === 0;
-                      const isLast = idx === daySpots.length - 1;
+                      const isLast = idx === myDaySpots.length - 1;
                       const isDragging =
-                        draggingSpot?.fromDate === iso && draggingSpot?.spotId === spot.id;
+                        !showEveryone &&
+                        draggingSpot?.fromDate === iso &&
+                        draggingSpot?.spotId === spot.id;
                       const isDropOver =
-                        dragOverTarget?.date === iso && dragOverTarget?.index === idx;
+                        !showEveryone &&
+                        dragOverTarget?.date === iso &&
+                        dragOverTarget?.index === idx;
+                      const memberDays = spotMemberDaysMap[spot.id] || [];
 
                       return (
                         <div
                           key={`${iso}-${spot.id}`}
-                          draggable
+                          draggable={!showEveryone}
                           data-testid={`plan-spot-${iso}-${spot.id}`}
                           data-spot-id={spot.id}
                           data-day-date={iso}
+                          data-in-my-plan={inMyPlan ? "true" : "false"}
                           onDragStart={(e) => {
+                            if (showEveryone) {
+                              e.preventDefault();
+                              return;
+                            }
                             const payload = { fromDate: iso, spotId: spot.id };
                             dragRef.current = payload;
                             setDraggingSpot(payload);
@@ -488,6 +589,7 @@ export default function DayPlanTab({
                             e.dataTransfer.setData("text/plain", JSON.stringify(payload));
                           }}
                           onDragOver={(e) => {
+                            if (showEveryone) return;
                             e.preventDefault();
                             e.stopPropagation();
                             e.dataTransfer.dropEffect = "move";
@@ -517,19 +619,21 @@ export default function DayPlanTab({
                             transition: "opacity 120ms ease, border-color 120ms ease",
                           }}
                         >
-                          <span
-                            aria-hidden="true"
-                            title="Drag to reorder or move to another day"
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              color: "var(--color-muted)",
-                              cursor: "grab",
-                              flexShrink: 0,
-                            }}
-                          >
-                            <GripVertical size={15} />
-                          </span>
+                          {!showEveryone && (
+                            <span
+                              aria-hidden="true"
+                              title="Drag to reorder or move to another day"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                color: "var(--color-muted)",
+                                cursor: "grab",
+                                flexShrink: 0,
+                              }}
+                            >
+                              <GripVertical size={15} />
+                            </span>
+                          )}
                           <span
                             style={{
                               width: "22px",
@@ -602,20 +706,94 @@ export default function DayPlanTab({
                               </div>
                             )}
                           </div>
-                          <div
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "2px",
-                              flexShrink: 0,
-                            }}
-                          >
+                          <MemberIconStack
+                            memberDays={memberDays}
+                            size={20}
+                            tooltipAlign="right"
+                            testId={`plan-member-stack-${iso}-${spot.id}`}
+                          />
+                          {!showEveryone && (
+                            <div
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "2px",
+                                flexShrink: 0,
+                              }}
+                            >
+                              <button
+                                type="button"
+                                disabled={isFirst}
+                                onClick={() => commitSingleDate(iso, moveSpot(myDaySpots, idx, -1))}
+                                aria-label={`Move ${spot.name} up`}
+                                title="Move up"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  width: "24px",
+                                  height: "24px",
+                                  borderRadius: "6px",
+                                  border: "none",
+                                  background: "transparent",
+                                  color: isFirst ? "var(--color-border)" : "var(--color-muted)",
+                                  cursor: isFirst ? "not-allowed" : "pointer",
+                                }}
+                              >
+                                <ChevronUp size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isLast}
+                                onClick={() => commitSingleDate(iso, moveSpot(myDaySpots, idx, 1))}
+                                aria-label={`Move ${spot.name} down`}
+                                title="Move down"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  width: "24px",
+                                  height: "24px",
+                                  borderRadius: "6px",
+                                  border: "none",
+                                  background: "transparent",
+                                  color: isLast ? "var(--color-border)" : "var(--color-muted)",
+                                  cursor: isLast ? "not-allowed" : "pointer",
+                                }}
+                              >
+                                <ChevronDown size={14} />
+                              </button>
+                            </div>
+                          )}
+                          {inMyPlan ? (
                             <button
                               type="button"
-                              disabled={isFirst}
-                              onClick={() => commitSingleDate(iso, moveSpot(daySpots, idx, -1))}
-                              aria-label={`Move ${spot.name} up`}
-                              title="Move up"
+                              onClick={() => handleRemoveSpotFromPlan(iso, spot.id)}
+                              disabled={updateDayPlansMutation.isPending}
+                              aria-label={`Remove ${spot.name} from day plan`}
+                              style={{
+                                background: "transparent",
+                                border: "none",
+                                color: "var(--color-muted)",
+                                cursor: "pointer",
+                                padding: "4px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                borderRadius: "6px",
+                                flexShrink: 0,
+                              }}
+                            >
+                              <X size={15} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid={`quick-add-spot-${iso}-${spot.id}`}
+                              onClick={() => handleAddSpotToPlan(iso, spot)}
+                              disabled={updateDayPlansMutation.isPending}
+                              aria-label={`Add ${spot.name} to my plan`}
+                              title="Add to my plan"
                               style={{
                                 display: "inline-flex",
                                 alignItems: "center",
@@ -623,56 +801,16 @@ export default function DayPlanTab({
                                 width: "24px",
                                 height: "24px",
                                 borderRadius: "6px",
-                                border: "none",
-                                background: "transparent",
-                                color: isFirst ? "var(--color-border)" : "var(--color-muted)",
-                                cursor: isFirst ? "not-allowed" : "pointer",
+                                border: "1px solid var(--color-teal, #2B6E6E)",
+                                background: "rgba(43, 110, 110, 0.08)",
+                                color: "var(--color-teal, #2B6E6E)",
+                                cursor: "pointer",
+                                flexShrink: 0,
                               }}
                             >
-                              <ChevronUp size={14} />
+                              <Plus size={14} />
                             </button>
-                            <button
-                              type="button"
-                              disabled={isLast}
-                              onClick={() => commitSingleDate(iso, moveSpot(daySpots, idx, 1))}
-                              aria-label={`Move ${spot.name} down`}
-                              title="Move down"
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                width: "24px",
-                                height: "24px",
-                                borderRadius: "6px",
-                                border: "none",
-                                background: "transparent",
-                                color: isLast ? "var(--color-border)" : "var(--color-muted)",
-                                cursor: isLast ? "not-allowed" : "pointer",
-                              }}
-                            >
-                              <ChevronDown size={14} />
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSpotFromPlan(iso, spot.id)}
-                            disabled={updateDayPlansMutation.isPending}
-                            aria-label={`Remove ${spot.name} from day plan`}
-                            style={{
-                              background: "transparent",
-                              border: "none",
-                              color: "var(--color-muted)",
-                              cursor: "pointer",
-                              padding: "4px",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              borderRadius: "6px",
-                              flexShrink: 0,
-                            }}
-                          >
-                            <X size={15} />
-                          </button>
+                          )}
                         </div>
                       );
                     })}
