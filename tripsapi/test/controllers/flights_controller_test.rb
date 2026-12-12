@@ -7,48 +7,43 @@ class FlightsControllerTest < ActionDispatch::IntegrationTest
     @trip.users << @user unless @trip.users.include?(@user)
   end
 
-  test "should get flight details when none created" do
-    get trip_flight_url(@trip), headers: auth_headers_for(@user), as: :json
+  test "should list flights when none created" do
+    get trip_flights_url(@trip), headers: auth_headers_for(@user), as: :json
     assert_response :success
     json = JSON.parse(response.body)
-    assert_nil json["flight"]
+    assert_equal [], json
   end
 
-  test "should create and update flight details" do
-    post trip_flight_url(@trip), headers: auth_headers_for(@user), params: {
+  test "should create, update, and delete a flight" do
+    post trip_flights_url(@trip), headers: auth_headers_for(@user), params: {
       flight: {
-        arrival_date: "2026-09-30T15:30:00Z",
-        arrival_flight_number: "JL001",
-        arrival_origin: "SFO",
-        departure_date: "2026-10-11T18:00:00Z",
-        departure_flight_number: "JL002",
-        departure_destination: "SFO"
+        flight_number: "JL001",
+        departure_airport: "SFO",
+        arrival_airport: "HND",
+        departure_time: "2026-10-01T15:30:00Z",
+        arrival_time: "2026-10-02T18:00:00Z"
       }
     }, as: :json
 
     assert_response :created
     json = JSON.parse(response.body)
-    assert_equal "JL001", json["arrival_flight_number"]
-    assert_equal "SFO", json["arrival_origin"]
-    assert_equal "JL002", json["departure_flight_number"]
-    assert_equal "SFO", json["departure_destination"]
+    assert_equal "JL001", json["flight_number"]
+    assert_equal "SFO", json["departure_airport"]
+    assert_equal "HND", json["arrival_airport"]
 
-    # Update via PUT
-    put trip_flight_url(@trip), headers: auth_headers_for(@user), params: {
+    patch trip_flight_url(@trip, json["id"]), headers: auth_headers_for(@user), params: {
       flight: {
-        arrival_date: "2026-10-01T10:00:00Z",
-        arrival_flight_number: "JL003",
-        arrival_origin: "LAX",
-        departure_date: "2026-10-10T20:00:00Z",
-        departure_flight_number: "JL004",
-        departure_destination: "LAX"
+        flight_number: "JL003",
+        departure_airport: "LAX"
       }
     }, as: :json
 
     assert_response :success
     json_updated = JSON.parse(response.body)
-    assert_equal "JL003", json_updated["arrival_flight_number"]
-    assert_equal "LAX", json_updated["arrival_origin"]
-    assert_equal "JL004", json_updated["departure_flight_number"]
+    assert_equal "JL003", json_updated["flight_number"]
+    assert_equal "LAX", json_updated["departure_airport"]
+
+    delete trip_flight_url(@trip, json["id"]), headers: auth_headers_for(@user), as: :json
+    assert_response :no_content
   end
 end

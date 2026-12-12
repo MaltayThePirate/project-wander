@@ -1,6 +1,6 @@
 import { test as base, type Page } from "@playwright/test";
 
-const API_URL = process.env.API_URL || "http://localhost:3001";
+const API_URL = process.env.API_URL || `http://localhost:${process.env.E2E_API_PORT || "3002"}`;
 
 export interface SeededMember {
   id: number;

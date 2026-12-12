@@ -1,4 +1,119 @@
+import type { Page } from "@playwright/test";
 import { test, expect, seedData } from "../fixtures/auth";
+
+async function installGoogleMapsMock(page: Page) {
+  await page.addInitScript(() => {
+    class MockMap {
+      constructor(_el: HTMLElement, options: Record<string, unknown>) {
+        (window as unknown as { __capturedMapOptions?: Record<string, unknown> }).__capturedMapOptions =
+          options;
+      }
+      addListener() {}
+      getCenter() {
+        return { lat: () => 35.6762, lng: () => 139.6503 };
+      }
+      panTo() {}
+      fitBounds() {}
+      setOptions() {}
+      getBounds() {
+        return null;
+      }
+      getZoom() {
+        return 13;
+      }
+      setZoom() {}
+    }
+    class MockOverlayView {
+      setMap() {}
+      getProjection() {
+        return {
+          fromLatLngToContainerPixel: () => ({ x: 0, y: 0 }),
+        };
+      }
+    }
+    const capturedMarkers: Array<Record<string, unknown>> = [];
+    (window as unknown as { __capturedMarkers: Array<Record<string, unknown>> }).__capturedMarkers =
+      capturedMarkers;
+
+    (window as unknown as { google: unknown }).google = {
+      maps: {
+        Map: MockMap,
+        OverlayView: MockOverlayView,
+        Marker: class {
+          opts: Record<string, unknown>;
+          constructor(opts: Record<string, unknown>) {
+            this.opts = opts;
+            capturedMarkers.push(opts);
+          }
+          setIcon(icon: unknown) {
+            this.opts.icon = icon;
+          }
+          setMap() {}
+          addListener() {}
+          getPosition() {
+            return { lat: () => 35.6762, lng: () => 139.6503 };
+          }
+        },
+        Size: class {
+          width: number;
+          height: number;
+          constructor(w: number, h: number) {
+            this.width = w;
+            this.height = h;
+          }
+        },
+        Point: class {
+          x: number;
+          y: number;
+          constructor(x: number, y: number) {
+            this.x = x;
+            this.y = y;
+          }
+        },
+        SymbolPath: { CIRCLE: 0 },
+        LatLngBounds: class {
+          extend() {}
+          isEmpty() {
+            return true;
+          }
+        },
+        ControlPosition: {},
+        event: { addListener: () => {} },
+        places: {
+          AutocompleteService: class {
+            getPlacePredictions() {}
+          },
+          AutocompleteSessionToken: class {},
+          PlacesService: class {},
+        },
+      },
+    };
+  });
+}
+
+async function getCapturedSvgMarkers(page: Page) {
+  return page.evaluate(() => {
+    const all =
+      (
+        window as unknown as {
+          __capturedMarkers?: Array<{
+            title?: string;
+            zIndex?: number;
+            icon?: { url?: string };
+          }>;
+        }
+      ).__capturedMarkers || [];
+    return all
+      .filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"))
+      .map((m) => ({
+        title: m.title,
+        zIndex: m.zIndex,
+        svg: decodeURIComponent(
+          m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", "")
+        ),
+      }));
+  });
+}
 
 test.describe("Map View and Day Plan assignment", () => {
   test("switches between List view and Map View on a Trip page", async ({
@@ -30,7 +145,7 @@ test.describe("Map View and Day Plan assignment", () => {
     // Switch back to List View
     await page.getByRole("button", { name: "List view" }).click();
     await expect(
-      page.getByPlaceholder("Paste a Google or Apple Maps link")
+      page.getByPlaceholder("Search for a place or address...")
     ).toBeVisible();
   });
 
@@ -91,11 +206,9 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.goto(`/trips/${tripId}`);
     await page.getByRole("button", { name: "Map view" }).click();
 
-    // Select Day 2 in the date strip
-    await page.getByRole("button", { name: "Day 2", exact: true }).click();
-
-    // Select the spot in the list
+    // Select the spot in the list first, then select Day 2 in the date strip
     await page.getByText("Osaka Castle").first().click();
+    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
 
     // Assign to day plan for Jun 2
     const addButton = page.getByRole("button", { name: /Add to my plan for/i });
@@ -109,8 +222,8 @@ test.describe("Map View and Day Plan assignment", () => {
     // Reload and verify persistence
     await page.reload();
     await page.getByRole("button", { name: "Map view" }).click();
-    await page.getByRole("button", { name: "Day 2", exact: true }).click();
     await page.getByText("Osaka Castle").first().click();
+    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
 
     const removeButton = page.getByRole("button", {
       name: /Remove from my plan for/i,
@@ -126,8 +239,8 @@ test.describe("Map View and Day Plan assignment", () => {
     // Reload and verify unassignment persisted
     await page.reload();
     await page.getByRole("button", { name: "Map view" }).click();
-    await page.getByRole("button", { name: "Day 2", exact: true }).click();
     await page.getByText("Osaka Castle").first().click();
+    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
     await expect(
       page.getByRole("button", { name: /Add to my plan for/i })
     ).toBeVisible();
@@ -165,13 +278,13 @@ test.describe("Map View and Day Plan assignment", () => {
     await page.getByRole("button", { name: "Map view" }).click();
 
     // Select Jun 2 where both accommodations overlap
-    await page.getByRole("button", { name: "Day 2", exact: true }).click();
+    await page.getByRole("button", { name: /Day 2 Jun/i }).click();
 
     await expect(
       page.getByText(/2 stays overlap\. Choose the active one:/i)
     ).toBeVisible();
 
-    const ryokanBtn = page.getByRole("button", { name: /Shibuya Ryokan/i });
+    const ryokanBtn = page.getByRole("button", { name: "Shibuya Ryokan", exact: true });
     await expect(ryokanBtn).toBeVisible();
     await ryokanBtn.click();
 
@@ -219,9 +332,9 @@ test.describe("Map View and Day Plan assignment", () => {
     expect(Math.abs(panelBox.height - mapBox.height)).toBeLessThanOrEqual(2);
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(mapBox.x + 2);
 
-    // Combined width spans the full viewport width
+    // Combined width spans the full viewport width (accounting for the 4px resize handle)
     expect(panelBox.width + mapBox.width).toBeGreaterThanOrEqual(
-      viewport.width - 2
+      viewport.width - 6
     );
   });
 
@@ -359,6 +472,18 @@ test.describe("Map View and Day Plan assignment", () => {
     });
     const tripId = seeded.trips[0].id;
 
+    // Simulate an unlocated "Idea" spot (spots.location is NOT NULL in DB)
+    await page.route(`**/trips/${tripId}/spots`, async (route) => {
+      const response = await route.fetch();
+      const spots = await response.json();
+      const patched = Array.isArray(spots)
+        ? spots.map((s: { name: string }) =>
+            s.name === "Maybe Kyoto?" ? { ...s, latitude: null, longitude: null } : s
+          )
+        : spots;
+      await route.fulfill({ response, json: patched });
+    });
+
     await page.goto(`/trips/${tripId}`);
     await page.getByRole("button", { name: "Map view" }).click();
 
@@ -367,19 +492,529 @@ test.describe("Map View and Day Plan assignment", () => {
 
     // Default: Group by Category
     await expect(panel.getByRole("button", { name: "Category" })).toHaveAttribute("aria-pressed", "true");
-    await expect(panel.getByText("Culture")).toBeVisible();
-    await expect(panel.getByText("Food")).toBeVisible();
+    await expect(panel.getByText("Culture").first()).toBeVisible();
+    await expect(panel.getByText("Food").first()).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas")).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas").getByText("Maybe Kyoto?")).toBeVisible();
 
     // Switch to Group by Day
-    await panel.getByRole("button", { name: "Day" }).click();
-    await expect(panel.getByRole("button", { name: "Day" })).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "Day", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(panel.getByTestId("spot-group-day-2026-06-01")).toBeVisible();
     await expect(panel.getByTestId("spot-group-day-2026-06-01").getByText("Senso-ji Temple")).toBeVisible();
     await expect(panel.getByTestId("spot-group-day-unassigned")).toBeVisible();
     await expect(panel.getByTestId("spot-group-day-unassigned").getByText("Unscheduled Ramen")).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas")).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas").getByText("Maybe Kyoto?")).toBeVisible();
+  });
+
+  test("mounts Google Maps with muted, low-clutter custom map style", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Styled Map Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [{ name: "Senso-ji Temple", category_names: ["Culture"] }],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    const mapOptions = await page.evaluate(
+      () => (window as unknown as { __capturedMapOptions?: { styles?: Array<{ featureType?: string; elementType?: string; stylers?: Array<Record<string, unknown>> }> } }).__capturedMapOptions
+    );
+
+    expect(mapOptions).toBeDefined();
+    expect(Array.isArray(mapOptions?.styles)).toBe(true);
+
+    const styles = mapOptions!.styles!;
+    const hasStyler = (
+      featureType: string,
+      elementType: string | undefined,
+      key: string,
+      value: unknown
+    ) =>
+      styles.some(
+        (rule) =>
+          rule.featureType === featureType &&
+          (elementType === undefined || rule.elementType === elementType) &&
+          rule.stylers?.some((s) => s[key] === value)
+      );
+
+    // Base land #EFEFE9
+    expect(hasStyler("landscape", "geometry", "color", "#EFEFE9")).toBe(true);
+    // Parks #D4E4D1
+    expect(hasStyler("poi.park", "geometry", "color", "#D4E4D1")).toBe(true);
+    // Water #C5D9E8
+    expect(hasStyler("water", "geometry", "color", "#C5D9E8")).toBe(true);
+    // Clean white arterial roads #FFFFFF / #D0D0C8
+    expect(hasStyler("road.arterial", "geometry.fill", "color", "#FFFFFF")).toBe(true);
+    expect(hasStyler("road.arterial", "geometry.stroke", "color", "#D0D0C8")).toBe(true);
+    // Non-park POIs hidden
+    expect(hasStyler("poi", undefined, "visibility", "off")).toBe(true);
+  });
+
+  test("renders solid high-contrast Spot pins with Category and default colors", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Solid Pins Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Sushi Dai",
+              category_names: ["Food"],
+              latitude: 35.6655,
+              longitude: 139.7704,
+            },
+            {
+              name: "Senso-ji",
+              category_names: ["Sightseeing"],
+              latitude: 35.7148,
+              longitude: 139.7967,
+            },
+            {
+              name: "Hidden Alley",
+              category_names: [],
+              latitude: 35.6895,
+              longitude: 139.6917,
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const markers = await page.evaluate(() => {
+          return (
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{
+                  icon?: { url?: string; fillColor?: string };
+                }>;
+              }
+            ).__capturedMarkers || []
+          );
+        });
+        return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml")).length;
+      })
+      .toBeGreaterThanOrEqual(3);
+
+    const markers = await page.evaluate(() => {
+      return (
+        window as unknown as {
+          __capturedMarkers?: Array<{
+            icon?: { url?: string; fillColor?: string };
+          }>;
+        }
+      ).__capturedMarkers || [];
+    });
+
+    const spotMarkers = markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"));
+
+    const decodedSvgs = spotMarkers.map((m) =>
+      decodeURIComponent(m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", ""))
+    );
+
+    for (const svg of decodedSvgs) {
+      // Must not use old white-inner-circle fill
+      expect(svg).not.toContain("#FAF7F1");
+      // Must have crisp white outer border, drop shadow, and legible white foreground glyph
+      expect(svg).toContain('stroke="#FFFFFF"');
+      expect(svg).toContain("feDropShadow");
+      expect(svg).toContain('fill="#FFFFFF"');
+    }
+
+    // Extract the solid pin fill colors (first circle fill)
+    const pinFills = decodedSvgs.map((svg) => {
+      const match = svg.match(/<circle[^>]*fill="(#[0-9A-Fa-f]{6})"/);
+      return match?.[1];
+    });
+    // Default high-contrast color for uncategorized spot
+    expect(pinFills).toContain("#2B6E6E");
+    expect(new Set(pinFills).size).toBeGreaterThanOrEqual(1);
+  });
+
+  test("renders distinct active/selected and hovered Spot pin states with halo, dark border, and higher zIndex", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Pin States Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Meiji Shrine",
+              category_names: ["Culture"],
+              latitude: 35.6764,
+              longitude: 139.6993,
+            },
+            {
+              name: "Shibuya Sky",
+              category_names: ["Sightseeing"],
+              latitude: 35.6584,
+              longitude: 139.7022,
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const markers =
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{ icon?: { url?: string } }>;
+              }
+            ).__capturedMarkers || [];
+          return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml")).length;
+        });
+      })
+      .toBeGreaterThanOrEqual(2);
+
+    // Clear captured markers, then hover "Meiji Shrine" in the Spots list
+    await page.evaluate(() => {
+      (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
+    });
+    await page.getByText("Meiji Shrine").first().hover();
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const markers =
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{ icon?: { url?: string }; zIndex?: number }>;
+              }
+            ).__capturedMarkers || [];
+          return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml")).length;
+        });
+      })
+      .toBeGreaterThanOrEqual(2);
+
+    const hoveredMarkers = await page.evaluate(() => {
+      const markers =
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{
+              icon?: { url?: string; scaledSize?: { width: number } };
+              zIndex?: number;
+            }>;
+          }
+        ).__capturedMarkers || [];
+      return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"));
+    });
+
+    const hoveredPin = hoveredMarkers.find((m) => m.zIndex === 150);
+    expect(hoveredPin).toBeDefined();
+    const hoveredSvg = decodeURIComponent(
+      hoveredPin!.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", "")
+    );
+    expect(hoveredSvg).toContain('stroke="#0F172A"');
+    expect(hoveredSvg).toContain('data-pin-halo="true"');
+
+    // Clear captured markers, then click "Shibuya Sky" to select it
+    await page.evaluate(() => {
+      (window as unknown as { __capturedMarkers: Array<unknown> }).__capturedMarkers.length = 0;
+    });
+    await page.getByText("Shibuya Sky").first().click();
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const markers =
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{ icon?: { url?: string }; zIndex?: number }>;
+              }
+            ).__capturedMarkers || [];
+          return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml")).length;
+        });
+      })
+      .toBeGreaterThanOrEqual(2);
+
+    const selectedMarkers = await page.evaluate(() => {
+      const markers =
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{
+              icon?: { url?: string; scaledSize?: { width: number } };
+              zIndex?: number;
+            }>;
+          }
+        ).__capturedMarkers || [];
+      return markers.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"));
+    });
+
+    const selectedPin = selectedMarkers.find((m) => m.zIndex === 200);
+    expect(selectedPin).toBeDefined();
+    const selectedSvg = decodeURIComponent(
+      selectedPin!.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", "")
+    );
+    expect(selectedSvg).toContain('stroke="#0F172A"');
+    expect(selectedSvg).toContain('data-pin-halo="true"');
+    // Selected pin should be larger than default pin (zIndex 10)
+    const defaultPin = selectedMarkers.find((m) => m.zIndex === 10);
+    expect(defaultPin).toBeDefined();
+    expect(selectedPin!.icon!.scaledSize!.width).toBeGreaterThan(
+      defaultPin!.icon!.scaledSize!.width
+    );
+  });
+
+  test("renders day-filtered (greyed-out) Spot pins with #94A3B8 fill, crisp #FFFFFF border, and sufficient opacity", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Day Filter Pins Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Day 1 Spot",
+              category_names: ["Culture"],
+              latitude: 35.6764,
+              longitude: 139.6993,
+            },
+            {
+              name: "Day 2 Spot",
+              category_names: ["Food"],
+              latitude: 35.6584,
+              longitude: 139.7022,
+            },
+          ],
+          day_plans: [
+            { date: "2026-06-01", spot_names: ["Day 1 Spot"] },
+            { date: "2026-06-02", spot_names: ["Day 2 Spot"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    // Switch to Day 1 (Day 2 Spot is already seeded on Day 2, and unselected)
+    await page.getByRole("button", { name: /Day 1 Jun/i }).click();
+    await expect(page.getByRole("button", { name: /Day 1 Jun/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const markers =
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{ icon?: { url?: string } }>;
+              }
+            ).__capturedMarkers || [];
+          return markers
+            .filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"))
+            .map((m) =>
+              decodeURIComponent(m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", ""))
+            )
+            .some((svg) => svg.includes('fill="#94A3B8"'));
+        });
+      })
+      .toBe(true);
+
+    const markers = await page.evaluate(() => {
+      const all =
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{ icon?: { url?: string } }>;
+          }
+        ).__capturedMarkers || [];
+      return all.filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"));
+    });
+
+    const decodedSvgs = markers.map((m) =>
+      decodeURIComponent(m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", ""))
+    );
+
+    const greyedPinSvg = decodedSvgs.find((svg) => svg.includes('fill="#94A3B8"'));
+    expect(greyedPinSvg).toBeDefined();
+    expect(greyedPinSvg).toContain('stroke="#FFFFFF"');
+    const opacityMatch = greyedPinSvg!.match(/<g opacity="([0-9.]+)"/);
+    expect(opacityMatch).not.toBeNull();
+    expect(Number(opacityMatch![1])).toBeGreaterThanOrEqual(0.75);
+  });
+
+  test("greys out all Spot pins (including unplanned spots) when a Day with no planned spots is selected", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Empty Day Filter Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-04",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Day 2 Spot",
+              category_names: ["Culture"],
+              latitude: 35.6764,
+              longitude: 139.6993,
+            },
+            {
+              name: "Unplanned Spot",
+              category_names: ["Food"],
+              latitude: 35.6584,
+              longitude: 139.7022,
+            },
+          ],
+          day_plans: [
+            { date: "2026-06-02", spot_names: ["Day 2 Spot"] },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+
+    // Select Day 4 (no spots on Day 4's plan)
+    await page.getByRole("button", { name: /Day 4 Jun/i }).click();
+    await expect(page.getByText("No spots match the current filter.")).toBeVisible();
+
+    const activeMarkers = await page.evaluate(() => {
+      const all =
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{ map?: unknown; title?: string; icon?: { url?: string } }>;
+          }
+        ).__capturedMarkers || [];
+      return all
+        .filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"))
+        .slice(-2)
+        .map((m) => ({
+          title: m.title,
+          svg: decodeURIComponent(
+            m.icon!.url!.replace("data:image/svg+xml;charset=UTF-8,", "")
+          ),
+        }));
+    });
+
+    expect(activeMarkers.length).toBe(2);
+    for (const marker of activeMarkers) {
+      expect(marker.svg, `Expected "${marker.title}" to be greyed out`).toContain('fill="#94A3B8"');
+    }
+  });
+
+  test("renders Accommodation pins with indigo fill (#6366F1 / #4F46E5) and crisp #FFFFFF stroke", async ({
+    page,
+    authedMember,
+  }) => {
+    await installGoogleMapsMock(page);
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Accommodation Pin Trip",
+          start_date: "2026-06-01",
+          end_date: "2026-06-03",
+          member_emails: [authedMember.email],
+          accommodations: [
+            {
+              name: "Park Hyatt Tokyo",
+              start_date: "2026-06-01",
+              end_date: "2026-06-03",
+              latitude: 35.6855,
+              longitude: 139.6909,
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await expect(page.getByTestId("master-spots-panel")).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const markers =
+            (
+              window as unknown as {
+                __capturedMarkers?: Array<{
+                  icon?: { fillColor?: string; strokeColor?: string };
+                }>;
+              }
+            ).__capturedMarkers || [];
+          return markers.some(
+            (m) =>
+              m.icon?.fillColor === "#6366F1" || m.icon?.fillColor === "#4F46E5"
+          );
+        });
+      })
+      .toBe(true);
+
+    const accomPin = await page.evaluate(() => {
+      const markers =
+        (
+          window as unknown as {
+            __capturedMarkers?: Array<{
+              icon?: { fillColor?: string; strokeColor?: string; path?: string };
+            }>;
+          }
+        ).__capturedMarkers || [];
+      return markers.find(
+        (m) =>
+          m.icon?.fillColor === "#6366F1" || m.icon?.fillColor === "#4F46E5"
+      );
+    });
+    expect(accomPin).toBeDefined();
+    expect(accomPin!.icon!.strokeColor).toBe("#FFFFFF");
   });
 });

@@ -19,6 +19,76 @@ const PANEL_WIDTH_STORAGE_KEY = "wander:master-spots-panel-width";
 
 const STAMP_TILT = -1.5;
 
+const MUTED_MAP_STYLE = [
+  {
+    featureType: "landscape",
+    elementType: "geometry",
+    stylers: [{ color: "#EFEFE9" }],
+  },
+  {
+    featureType: "poi",
+    stylers: [{ visibility: "off" }],
+  },
+  {
+    featureType: "poi.park",
+    stylers: [{ visibility: "on" }],
+  },
+  {
+    featureType: "poi.park",
+    elementType: "geometry",
+    stylers: [{ color: "#D4E4D1" }],
+  },
+  {
+    featureType: "water",
+    elementType: "geometry",
+    stylers: [{ color: "#C5D9E8" }],
+  },
+  {
+    featureType: "road.arterial",
+    elementType: "geometry.fill",
+    stylers: [{ color: "#FFFFFF" }],
+  },
+  {
+    featureType: "road.arterial",
+    elementType: "geometry.stroke",
+    stylers: [{ color: "#D0D0C8" }],
+  },
+  {
+    featureType: "road.highway",
+    elementType: "geometry.fill",
+    stylers: [{ color: "#FFFFFF" }],
+  },
+  {
+    featureType: "road.highway",
+    elementType: "geometry.stroke",
+    stylers: [{ color: "#D0D0C8" }],
+  },
+  {
+    featureType: "road.local",
+    elementType: "geometry.fill",
+    stylers: [{ color: "#FFFFFF" }],
+  },
+  {
+    featureType: "road",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#3F3F3C" }],
+  },
+  {
+    featureType: "administrative.neighborhood",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#4A4A46" }],
+  },
+  {
+    featureType: "transit",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#4A4A46" }],
+  },
+  {
+    featureType: "poi.business",
+    stylers: [{ visibility: "off" }],
+  },
+];
+
 export function StampBadge({ label, categoryColors }) {
   const color = categoryColors[label] || "#2B6E6E";
   return (
@@ -249,18 +319,20 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     );
   };
 
+  const mapSpots = useMemo(() => {
+    return formattedSpots.filter(
+      (s) =>
+        activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c))
+    );
+  }, [formattedSpots, activeCategories]);
+
   const visibleSpots = useMemo(() => {
     const daySpotIds =
       selectedDateIdx !== null && rawDates[selectedDateIdx]
         ? new Set((myPlanByDate[rawDates[selectedDateIdx]] || []).map((s) => s.id))
         : null;
-    return formattedSpots.filter((s) => {
-      const matchesCategory =
-        activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c));
-      const matchesDay = daySpotIds === null || daySpotIds.has(s.id);
-      return matchesCategory && matchesDay;
-    });
-  }, [formattedSpots, activeCategories, selectedDateIdx, rawDates, myPlanByDate]);
+    return mapSpots.filter((s) => daySpotIds === null || daySpotIds.has(s.id));
+  }, [mapSpots, selectedDateIdx, rawDates, myPlanByDate]);
 
   const relevantAccommodations = useMemo(
     () => formattedAccommodations.filter((a) => a.dateRange.includes(selectedRawDate)),
@@ -438,6 +510,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       zoom: 13,
       disableDefaultUI: false,
       gestureHandling: "greedy",
+      styles: MUTED_MAP_STYLE,
     });
 
     mapInstance.addListener("click", () => {
@@ -470,7 +543,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     const bounds = new window.google.maps.LatLngBounds();
     let hasPoints = false;
 
-    visibleSpots.forEach((spot) => {
+    mapSpots.forEach((spot) => {
       if (!spot.latitude || !spot.longitude) return;
       hasPoints = true;
       const pos = { lat: spot.latitude, lng: spot.longitude };
@@ -486,29 +559,38 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
           : spot.categories[0];
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
-      let fillColor = "#FAF7F1";
-      let fillOpacity = 1;
-      let strokeColor = catColor;
-      let strokeWeight = isSelected ? 3 : 2.5;
-      if (status === "on-day") {
-        fillColor = catColor;
-        fillOpacity = 1;
-        strokeWeight = 0;
-      } else if (status === "other-day") {
-        fillColor = catColor;
-        fillOpacity = 0.45;
-        strokeWeight = 0;
-      }
+      const isActivePin = isSelected || isHovered;
+      const isGreyedOut = selectedDateIdx !== null && status !== "on-day";
+      const pinFill = isGreyedOut ? "#94A3B8" : catColor;
+      const radius = isSelected ? 15 : isHovered ? 13 : 11;
+      const strokeWidth = isSelected ? 3 : 2.5;
+      const strokeColor = isActivePin ? "#0F172A" : "#FFFFFF";
+      const opacity = isGreyedOut ? 0.85 : 1;
+      const pad = isActivePin ? 10 : 6;
+      const svgSize = (radius + strokeWidth + pad) * 2;
+      const center = svgSize / 2;
+      const glyphRadius = isSelected ? 4.5 : 3.5;
+      const haloMarkup = isActivePin
+        ? `<circle data-pin-halo="true" cx="${center}" cy="${center}" r="${radius + (isSelected ? 5 : 4)}" fill="none" stroke="#0F172A" stroke-opacity="${isSelected ? 0.28 : 0.18}" stroke-width="${isSelected ? 4 : 3}" />`
+        : "";
 
-      const scale = isSelected ? 12 : isHovered ? 10.5 : 8;
+      const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgSize}" height="${svgSize}" viewBox="0 0 ${svgSize} ${svgSize}">
+        <defs>
+          <filter id="pin-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.25" />
+          </filter>
+        </defs>
+        ${haloMarkup}
+        <g opacity="${opacity}" filter="url(#pin-shadow)">
+          <circle cx="${center}" cy="${center}" r="${radius}" fill="${pinFill}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
+          <circle cx="${center}" cy="${center}" r="${glyphRadius}" fill="#FFFFFF" />
+        </g>
+      </svg>`;
 
       const svgIcon = {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        fillColor,
-        fillOpacity,
-        strokeColor,
-        strokeWeight,
-        scale,
+        url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(pinSvg)}`,
+        scaledSize: new window.google.maps.Size(svgSize, svgSize),
+        anchor: new window.google.maps.Point(center, center),
       };
 
       const marker = new window.google.maps.Marker({
@@ -549,11 +631,11 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       const homeSvgPath = "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z";
       const accIcon = {
         path: homeSvgPath,
-        fillColor: isActive ? "#1F2E35" : "#FAF7F1",
+        fillColor: isActive ? "#4F46E5" : "#6366F1",
         fillOpacity: 1,
-        strokeColor: isActive ? "#FAF7F1" : "#8A8270",
-        strokeWeight: 1.5,
-        scale: isActive ? 1.25 : 1.05,
+        strokeColor: "#FFFFFF",
+        strokeWeight: isActive ? 2 : 1.5,
+        scale: isActive ? 1.3 : 1.1,
         anchor: new window.google.maps.Point(12, 12),
       };
 
@@ -572,16 +654,18 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       markersRef.current.push(accMarker);
     });
 
-    if (hasPoints && !selectedSpotId) {
+    if (hasPoints && !selectedSpotId && !hoveredSpotId) {
       map.fitBounds(bounds);
     }
   }, [
     map,
-    visibleSpots,
+    mapSpots,
     selectedSpotId,
+    hoveredSpotId,
     relevantAccommodations,
     effectiveActiveId,
     myPlanByDate,
+    selectedDateIdx,
     selectedRawDate,
     activeCategories,
     categoryColors,

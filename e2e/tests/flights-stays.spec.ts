@@ -41,7 +41,7 @@ test.describe("Flights and Stays", () => {
     await expect(page.getByText("NH 177")).toBeVisible();
 
     // Edit the flight
-    await page.getByText("NH 177").click();
+    await page.getByRole("button", { name: /^Edit$/i }).click();
     await page.getByPlaceholder("UA 837").fill("JL 67");
     await page.getByRole("button", { name: /^Save$/i }).click();
 
@@ -52,7 +52,8 @@ test.describe("Flights and Stays", () => {
     await page.getByRole("button", { name: /^Flights/i }).click();
     await expect(page.getByText("JL 67")).toBeVisible();
 
-    // Delete the flight (accept window.confirm)
+    // Delete the flight (hover card to reveal delete button, accept window.confirm)
+    await page.getByText("JL 67").hover();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Delete flight" }).click();
 
@@ -173,15 +174,15 @@ test.describe("Flights and Stays", () => {
     await page.goto(`/trips/${trip.id}`);
     await page.getByRole("button", { name: /^Stays/i }).click();
 
-    await expect(page.getByText("Park Hyatt Niseko")).toBeVisible();
+    await expect(page.getByText("Park Hyatt Niseko").first()).toBeVisible();
 
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: /delete/i }).first().click();
+    await page.getByRole("button", { name: /^Delete$/i }).last().click();
 
-    await expect(page.getByText("Park Hyatt Niseko")).not.toBeVisible();
+    await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
 
     await page.reload();
     await page.getByRole("button", { name: /^Stays/i }).click();
-    await expect(page.getByText("Park Hyatt Niseko")).not.toBeVisible();
+    await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
   });
 });

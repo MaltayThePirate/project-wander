@@ -33,8 +33,8 @@ class TestControlController < ApplicationController
 
       Array(t[:spots]).each do |s|
         user = User.find_by!(email: s[:member_email] || t[:member_emails]&.first)
-        lat = s[:lat] || DEFAULT_LAT
-        lng = s[:lng] || DEFAULT_LNG
+        lat = s[:lat] || s[:latitude] || DEFAULT_LAT
+        lng = s[:lng] || s[:longitude] || DEFAULT_LNG
         spot = Spot.create!(
           trip: trip,
           user: user,
@@ -49,6 +49,15 @@ class TestControlController < ApplicationController
             c.color = "#2B6E6E"
           end
           spot.categories << category unless spot.categories.include?(category)
+        end
+      end
+
+      Array(t[:day_plans]).each do |dp|
+        user = User.find_by!(email: dp[:member_email] || t[:member_emails]&.first)
+        day_plan = DayPlan.find_or_create_by!(trip: trip, user: user, date: dp[:date])
+        Array(dp[:spot_names]).each_with_index do |spot_name, idx|
+          spot = trip.spots.find_by!(name: spot_name)
+          day_plan.day_plan_spots.find_or_create_by!(spot: spot) { |dps| dps.rank = idx }
         end
       end
 
@@ -95,15 +104,16 @@ class TestControlController < ApplicationController
   private
 
   def create_accommodation!(trip, a)
-    lat = a[:lat] || a[:latitude] || DEFAULT_LAT
-    lng = a[:lng] || a[:longitude] || DEFAULT_LNG
+    lat = (a.key?(:lat) || a.key?(:latitude)) ? (a[:lat] || a[:latitude]) : DEFAULT_LAT
+    lng = (a.key?(:lng) || a.key?(:longitude)) ? (a[:lng] || a[:longitude]) : DEFAULT_LNG
     Accommodation.create!(
       trip: trip,
       name: a[:name],
       start_date: a[:start_date],
       end_date: a[:end_date],
-      original_address: a[:address] || "Tokyo, Japan",
-      location: "POINT(#{lng} #{lat})"
+      address: a[:address] || "Tokyo, Japan",
+      latitude: lat,
+      longitude: lng
     )
   end
 end

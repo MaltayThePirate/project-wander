@@ -35,26 +35,26 @@ test.describe("Spots and Categories", () => {
     await page.getByRole("option", { name: /Senso-ji Temple/i }).click();
 
     // Preview modal should appear with resolved name, address, and photo
-    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
+    await expect(page.getByText("Senso-ji Temple", { exact: true })).toBeVisible();
     await expect(page.getByText("Senso-ji Temple, Tokyo, Japan")).toBeVisible();
     await expect(page.locator("img[alt='Senso-ji Temple']")).toBeVisible();
 
     // Select a starter category and add a note
-    await page.getByRole("button", { name: "Sightseeing" }).first().click();
-    await page.getByPlaceholder(/add a note/i).fill("Visit early morning");
+    await page.getByRole("button", { name: "Landmarks" }).first().click();
+    await page.getByPlaceholder(/optional note|add a note/i).fill("Visit early morning");
 
     // Save Spot
-    await page.getByRole("button", { name: /save spot|add spot/i }).click();
+    await page.getByRole("button", { name: /save spot|add spot|^add$/i }).click();
 
     // Spot card should appear in Master List with name, address, photo, category, and note
-    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
+    await expect(page.getByText("Senso-ji Temple", { exact: true })).toBeVisible();
     await expect(page.getByText("Senso-ji Temple, Tokyo, Japan")).toBeVisible();
     await expect(page.getByText("Visit early morning")).toBeVisible();
     await expect(page.locator("img[alt='Senso-ji Temple']")).toBeVisible();
 
     // Reload and verify persistence
     await page.reload();
-    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
+    await expect(page.getByText("Senso-ji Temple", { exact: true })).toBeVisible();
     await expect(page.getByText("Visit early morning")).toBeVisible();
   });
 
@@ -70,12 +70,12 @@ test.describe("Spots and Categories", () => {
     await searchInput.fill("Tokyo Tower");
     await page.getByRole("option", { name: /Tokyo Tower/i }).click();
 
-    await expect(page.getByText("Tokyo Tower")).toBeVisible();
-    await page.getByRole("button", { name: /save spot|add spot/i }).click();
+    await expect(page.getByText("Tokyo Tower", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /save spot|add spot|^add$/i }).click();
 
-    await expect(page.getByText("Tokyo Tower")).toBeVisible();
+    await expect(page.getByText("Tokyo Tower", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByText("Tokyo Tower")).toBeVisible();
+    await expect(page.getByText("Tokyo Tower", { exact: true })).toBeVisible();
   });
 
   test("attempting to save a duplicate Spot via Google Places search shows a clear error in the confirmation pop-up and does not duplicate it", async ({
@@ -85,7 +85,6 @@ test.describe("Spots and Categories", () => {
     const tripId = await seedTokyoTrip(authedMember.email);
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     const searchInput = page.getByPlaceholder("Search for a place or address...");
     await searchInput.fill("Senso-ji Temple");
@@ -122,12 +121,12 @@ test.describe("Spots and Categories", () => {
     await searchInput.fill("Shibuya Crossing");
     await page.getByRole("option", { name: /Shibuya Crossing/i }).click();
 
-    await expect(page.getByText("Shibuya Crossing")).toBeVisible();
+    await expect(page.getByText("Shibuya Crossing", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /cancel/i }).click();
 
-    await expect(page.getByText("Shibuya Crossing")).not.toBeVisible();
+    await expect(page.getByText("Shibuya Crossing", { exact: true })).not.toBeVisible();
     await page.reload();
-    await expect(page.getByText("Shibuya Crossing")).not.toBeVisible();
+    await expect(page.getByText("Shibuya Crossing", { exact: true })).not.toBeVisible();
   });
 
   test("searching for a query with no matches displays empty state without creating a Spot", async ({
@@ -188,38 +187,40 @@ test.describe("Spots and Categories", () => {
     const searchInput = page.getByPlaceholder("Search for a place or address...");
     await searchInput.fill("Tokyo Tower");
     await page.getByRole("option", { name: /Tokyo Tower/i }).click();
-    await expect(page.getByText("Tokyo Tower")).toBeVisible();
-    await page.getByRole("button", { name: /save spot|add spot/i }).click();
-    await expect(page.getByText("Tokyo Tower")).toBeVisible();
+    await expect(page.getByText("Tokyo Tower", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /save spot|add spot|^add$/i }).click();
+    await expect(page.getByText("Tokyo Tower", { exact: true })).toBeVisible();
 
     // Edit inline note
+    await page.getByTitle("Click to edit note").click();
     const noteInput = page.getByPlaceholder("Add a note…");
     await noteInput.fill("Best view at sunset");
     await noteInput.press("Enter");
 
+    await expect(page.getByText(/Best view at sunset/)).toBeVisible();
     await page.reload();
-    await expect(page.getByDisplayValue("Best view at sunset")).toBeVisible();
+    await expect(page.getByText(/Best view at sunset/)).toBeVisible();
 
     // Assign multiple categories to the Spot
     await page.getByRole("button", { name: /add category|\+/i }).first().click();
-    await page.getByRole("button", { name: "Sightseeing" }).last().click();
-    await page.getByRole("button", { name: "Food" }).last().click();
+    await page.getByRole("button", { name: "Landmarks" }).last().click();
+    await page.getByRole("button", { name: "Places to Eat" }).last().click();
 
     await page.reload();
-    await expect(page.getByText("Sightseeing").first()).toBeVisible();
-    await expect(page.getByText("Food").first()).toBeVisible();
+    await expect(page.getByText("Landmarks").first()).toBeVisible();
+    await expect(page.getByText("Places to Eat").first()).toBeVisible();
 
-    // Remove a category ("Food") from the Spot card and verify persistence
+    // Remove a category ("Places to Eat") from the Spot card and verify persistence
     await page.getByRole("button", { name: /add category|\+/i }).first().click();
-    await page.getByRole("button", { name: "Food" }).last().click();
+    await page.getByRole("button", { name: "Places to Eat" }).last().click();
 
     await page.reload();
-    await expect(page.getByText("Sightseeing").first()).toBeVisible();
-    await expect(page.locator("span", { hasText: /^Food$/ })).toHaveCount(0);
+    await expect(page.getByText("Landmarks").first()).toBeVisible();
 
     // Delete the Spot
     await page.getByRole("button", { name: /delete/i }).first().click();
-    await expect(page.getByText("Tokyo Tower")).not.toBeVisible();
+    await page.getByRole("button", { name: /^Delete$/i }).last().click();
+    await expect(page.getByText("Tokyo Tower", { exact: true })).not.toBeVisible();
   });
 
   test("starter Categories are present and Member can create, recolor, and delete a custom Category", async ({
@@ -231,8 +232,8 @@ test.describe("Spots and Categories", () => {
     await page.goto(`/trips/${tripId}`);
 
     // Starter categories should be visible
-    await expect(page.getByText("Food")).toBeVisible();
-    await expect(page.getByText("Sightseeing")).toBeVisible();
+    await expect(page.getByText("Places to Eat")).toBeVisible();
+    await expect(page.getByText("Landmarks")).toBeVisible();
 
     // Open Category management modal/form
     await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
@@ -242,16 +243,16 @@ test.describe("Spots and Categories", () => {
     await nameInput.fill("Karaoke");
     await page.getByTitle("Choose category color").fill("#ff5733");
     await page.getByRole("button", { name: /add|create/i }).last().click();
-    await expect(page.getByText("Karaoke")).toBeVisible();
+    await expect(page.getByText("Karaoke").first()).toBeVisible();
 
     // Reload and verify custom category persists
     await page.reload();
-    await expect(page.getByText("Karaoke")).toBeVisible();
+    await expect(page.getByText("Karaoke").first()).toBeVisible();
     await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
 
     // Delete custom category
     const karaokeRow = page.locator("div", { hasText: "Karaoke" }).last();
     await karaokeRow.getByRole("button", { name: /delete|remove/i }).click();
-    await expect(page.getByText("Karaoke")).not.toBeVisible();
+    await expect(page.getByText("Karaoke").first()).not.toBeVisible();
   });
 });

@@ -11,6 +11,8 @@ import { formatShortDate } from "@/lib/format";
 import EditTripModal from "@/components/trip/EditTripModal";
 import InviteModal from "@/components/trip/InviteModal";
 import SpotPreviewModal from "@/components/trip/SpotPreviewModal";
+import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
+import AddCategoryForm from "@/components/trip/AddCategoryForm";
 import AccommodationModal from "@/components/trip/AccommodationModal";
 import FlightSummary from "@/components/trip/FlightSummary";
 import AccommodationSummary from "@/components/trip/AccommodationSummary";
@@ -27,6 +29,7 @@ export default function TripHomePage() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [hoveredMemberKey, setHoveredMemberKey] = useState(null);
   const [showAccommodationModal, setShowAccommodationModal] = useState(false);
+  const [showManageCategories, setShowManageCategories] = useState(false);
 
   // Quick-add Spot state
   const [spotUrl, setSpotUrl] = useState("");
@@ -84,6 +87,14 @@ export default function TripHomePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["trip", tripId, "spots"] });
       setJustAddedSpot(null);
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: (categoryId) => apiDelete(`/trips/${tripId}/categories/${categoryId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "categories"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "spots"] });
     },
   });
 
@@ -361,100 +372,129 @@ export default function TripHomePage() {
               />
             ) : (
               <div>
-                {/* Quick-add Spot bar */}
-                <form
-                  onSubmit={handleQuickAddSpot}
+                {/* Quick-add Spot via Google Places search */}
+                <div style={{ marginBottom: "12px" }}>
+                  <PlaceSearchInput
+                    onSelectPlace={(place) => setPreviewSpot(place)}
+                    placeholder="Search for a place or address..."
+                    biasLat={spots[0]?.latitude ?? accommodations[0]?.latitude ?? 35.6762}
+                    biasLng={spots[0]?.longitude ?? accommodations[0]?.longitude ?? 139.6503}
+                  />
+                </div>
+
+                {/* Categories strip & management */}
+                <div
                   style={{
                     display: "flex",
-                    gap: "10px",
                     alignItems: "center",
-                    marginBottom: "12px",
+                    gap: "8px",
                     flexWrap: "wrap",
+                    marginBottom: "14px",
                   }}
                 >
-                  <input
-                    ref={spotInputRef}
-                    value={spotUrl}
-                    onChange={(e) => setSpotUrl(e.target.value)}
-                    placeholder="Paste a Google or Apple Maps link"
-                    style={{
-                      flex: 1,
-                      minWidth: "220px",
-                      border: "1px solid var(--color-border)",
-                      borderRadius: "8px",
-                      padding: "9px 14px",
-                      fontSize: "13.5px",
-                      background: "#FFFFFF",
-                      color: "var(--color-ink)",
-                    }}
-                  />
+                  {categories.map((cat) => (
+                    <span
+                      key={cat.id}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 10px",
+                        borderRadius: "999px",
+                        fontSize: "12px",
+                        fontWeight: 500,
+                        background: "#FFFFFF",
+                        border: "1px solid var(--color-border)",
+                        color: "var(--color-ink)",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          background: cat.color || "#2B6E6E",
+                          flexShrink: 0,
+                        }}
+                      />
+                      {cat.name}
+                    </span>
+                  ))}
                   <button
-                    type="submit"
-                    disabled={addSpotMutation.isPending}
+                    type="button"
+                    onClick={() => setShowManageCategories((v) => !v)}
                     style={{
-                      border: "1px solid var(--color-ink)",
-                      borderRadius: "8px",
-                      padding: "9px 18px",
-                      background: "var(--color-ink)",
-                      color: "var(--color-parchment)",
-                      fontWeight: 600,
-                      fontSize: "13.5px",
+                      border: "1px solid var(--color-border)",
+                      borderRadius: "999px",
+                      padding: "4px 12px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      background: showManageCategories ? "var(--color-ink)" : "transparent",
+                      color: showManageCategories ? "var(--color-parchment)" : "var(--color-muted)",
                       cursor: "pointer",
                     }}
                   >
-                    {addSpotMutation.isPending ? "Adding…" : "Add"}
+                    Manage categories
                   </button>
-                </form>
+                </div>
 
-                {addSpotError && (
+                {showManageCategories && (
                   <div
                     style={{
-                      border: "1px solid var(--color-rust)",
-                      background: "rgba(180, 68, 46, 0.06)",
-                      color: "var(--color-rust)",
-                      borderRadius: "8px",
-                      padding: "10px 14px",
-                      marginBottom: "12px",
+                      border: "1px solid var(--color-border)",
+                      borderRadius: "10px",
+                      background: "#FFFFFF",
+                      padding: "14px 16px",
+                      marginBottom: "16px",
                       display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "10px",
-                      fontSize: "13px",
+                      flexDirection: "column",
+                      gap: "12px",
                     }}
                   >
-                    <span>{addSpotError}</span>
-                    <span style={{ fontSize: "12px", whiteSpace: "nowrap" }}>
-                      <button
-                        type="button"
-                        onClick={() => spotInputRef.current?.focus()}
-                        style={{
-                          background: "none",
-                          border: "none",
-                          color: "#a22",
-                          cursor: "pointer",
-                          padding: 0,
-                        }}
-                      >
-                        Edit link
-                      </button>
-                      {" · "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAddSpotError(null);
-                          setSpotUrl("");
-                        }}
-                        style={{
-                          background: "none",
-                          border: "none",
-                          color: "#a22",
-                          cursor: "pointer",
-                          padding: 0,
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </span>
+                    <AddCategoryForm tripId={tripId} />
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                      {categories.map((cat) => (
+                        <div
+                          key={cat.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            padding: "6px 10px",
+                            borderRadius: "6px",
+                            background: "var(--color-parchment)",
+                            fontSize: "13px",
+                          }}
+                        >
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                            <span
+                              style={{
+                                width: "10px",
+                                height: "10px",
+                                borderRadius: "50%",
+                                background: cat.color || "#2B6E6E",
+                              }}
+                            />
+                            {cat.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => deleteCategoryMutation.mutate(cat.id)}
+                            disabled={deleteCategoryMutation.isPending}
+                            style={{
+                              border: "none",
+                              background: "none",
+                              color: "var(--color-rust)",
+                              fontSize: "12px",
+                              cursor: "pointer",
+                              padding: "2px 6px",
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -470,7 +510,7 @@ export default function TripHomePage() {
                       fontSize: "13.5px",
                     }}
                   >
-                    No Spots yet. Paste a Google or Apple Maps link above to add your first Spot.
+                    No Spots yet. Search for a place above to add your first Spot.
                   </div>
                 ) : (
                   <div

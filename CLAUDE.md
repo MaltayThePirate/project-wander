@@ -15,8 +15,10 @@ This project is building a new set of tools from scratch to deliver a more minim
   - Implementation Plans (`docs/plans/`)
   - Outstanding work issue definitions (`docs/issues/`)
 - **`tripsapi/`**: Backend API Ruby on Rails server for Trips.
-- **`tripsui/`**: Frontend React Next.js web application for the product.
-- **`DOMAIN.md`**: Business domain model description (also duplicated in `tripsapi/DOMAIN.md` and `tripsui/DOMAIN.md`).
+- **`webui/`**: Frontend React Next.js web application for the product.
+- **`e2e/`**: Playwright E2E test suite (`npm run test:e2e`; uses dedicated ports `3002`/`3003` via `playwright.config.ts`).
+- **`DOMAIN.md`**: Business domain model description (also duplicated in `tripsapi/DOMAIN.md`).
+- **`CODING_STANDARDS.md`**: Review-time standards for cross-view parity and E2E test resilience.
 
 ---
 
