@@ -75,13 +75,13 @@ export default function PlaceSearchInput({
   }, [query, biasLat, biasLng]);
 
   const handleSelect = async (item) => {
+    setIsOpen(false);
     setIsSelecting(true);
     setError(null);
     try {
       const details = await apiGet(`/places/${encodeURIComponent(item.place_id)}`);
       setQuery("");
       setResults([]);
-      setIsOpen(false);
       onSelectPlace?.(details);
     } catch (err) {
       setError(err.message || "Unable to load place details");

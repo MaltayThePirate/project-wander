@@ -319,18 +319,20 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     );
   };
 
+  const mapSpots = useMemo(() => {
+    return formattedSpots.filter(
+      (s) =>
+        activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c))
+    );
+  }, [formattedSpots, activeCategories]);
+
   const visibleSpots = useMemo(() => {
     const daySpotIds =
       selectedDateIdx !== null && rawDates[selectedDateIdx]
         ? new Set((myPlanByDate[rawDates[selectedDateIdx]] || []).map((s) => s.id))
         : null;
-    return formattedSpots.filter((s) => {
-      const matchesCategory =
-        activeCategories.length === 0 || s.categories.some((c) => activeCategories.includes(c));
-      const matchesDay = daySpotIds === null || daySpotIds.has(s.id);
-      return matchesCategory && matchesDay;
-    });
-  }, [formattedSpots, activeCategories, selectedDateIdx, rawDates, myPlanByDate]);
+    return mapSpots.filter((s) => daySpotIds === null || daySpotIds.has(s.id));
+  }, [mapSpots, selectedDateIdx, rawDates, myPlanByDate]);
 
   const relevantAccommodations = useMemo(
     () => formattedAccommodations.filter((a) => a.dateRange.includes(selectedRawDate)),
@@ -541,7 +543,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     const bounds = new window.google.maps.LatLngBounds();
     let hasPoints = false;
 
-    visibleSpots.forEach((spot) => {
+    mapSpots.forEach((spot) => {
       if (!spot.latitude || !spot.longitude) return;
       hasPoints = true;
       const pos = { lat: spot.latitude, lng: spot.longitude };
@@ -558,7 +560,7 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
       const catColor = (matchingCat && categoryColors[matchingCat]) || "#2B6E6E";
 
       const isActivePin = isSelected || isHovered;
-      const isGreyedOut = status === "other-day";
+      const isGreyedOut = selectedDateIdx !== null && status !== "on-day";
       const pinFill = isGreyedOut ? "#94A3B8" : catColor;
       const radius = isSelected ? 15 : isHovered ? 13 : 11;
       const strokeWidth = isSelected ? 3 : 2.5;
@@ -657,11 +659,12 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
     }
   }, [
     map,
-    visibleSpots,
+    mapSpots,
     selectedSpotId,
     relevantAccommodations,
     effectiveActiveId,
     myPlanByDate,
+    selectedDateIdx,
     selectedRawDate,
     activeCategories,
     categoryColors,
