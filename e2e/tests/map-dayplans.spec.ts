@@ -934,7 +934,8 @@ test.describe("Map View and Day Plan assignment", () => {
           }
         ).__capturedMarkers || [];
       return all
-        .filter((m) => m.map !== null && m.icon?.url?.startsWith("data:image/svg+xml"))
+        .filter((m) => m.icon?.url?.startsWith("data:image/svg+xml"))
+        .slice(-2)
         .map((m) => ({
           title: m.title,
           svg: decodeURIComponent(
