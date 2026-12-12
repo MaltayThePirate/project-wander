@@ -125,7 +125,7 @@ async function getCapturedSvgMarkers(page: Page) {
 }
 
 test.describe("Map View and Day Plan assignment", () => {
-  test("switches between List view and Map View on a Trip page", async ({
+  test("lands directly on the full-viewport Unified Map Workspace with 4 sidebar tabs and no List/Map toggle", async ({
     page,
     authedMember,
   }) => {
@@ -143,19 +143,38 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
 
-    // Switch to Map View
-    await page.getByRole("button", { name: "Map view" }).click();
+    // Lands directly on Map Workspace with no List/Map toggle
+    await expect(page.getByTestId("map-canvas")).toBeVisible();
+    await expect(page.getByRole("button", { name: "List view" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Map view" })).toHaveCount(0);
+
+    // 4-tab sidebar: Spots, Stays, Plans, Flights
+    const tabNav = page.getByTestId("workspace-sidebar-tabs");
+    await expect(tabNav.getByRole("button", { name: /^Spots/i })).toBeVisible();
+    await expect(tabNav.getByRole("button", { name: /^Stays/i })).toBeVisible();
+    await expect(tabNav.getByRole("button", { name: /^Plans/i })).toBeVisible();
+    await expect(tabNav.getByRole("button", { name: /^Flights/i })).toBeVisible();
+
+    // Spots tab is active by default
+    await expect(page.getByPlaceholder("Search for a place or address...")).toBeVisible();
     await expect(page.getByRole("button", { name: "All Days" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Day 1" })).toBeVisible();
     await expect(page.getByText("Senso-ji Temple")).toBeVisible();
 
-    // Switch back to List View
-    await page.getByRole("button", { name: "List view" }).click();
-    await expect(
-      page.getByPlaceholder("Search for a place or address...")
-    ).toBeVisible();
+    // Switching tabs keeps map visible
+    await tabNav.getByRole("button", { name: /^Stays/i }).click();
+    await expect(page.getByTestId("map-canvas")).toBeVisible();
+
+    await tabNav.getByRole("button", { name: /^Plans/i }).click();
+    await expect(page.getByTestId("map-canvas")).toBeVisible();
+
+    await tabNav.getByRole("button", { name: /^Flights/i }).click();
+    await expect(page.getByTestId("map-canvas")).toBeVisible();
+
+    await tabNav.getByRole("button", { name: /^Spots/i }).click();
+    await expect(page.getByText("Senso-ji Temple")).toBeVisible();
+    await expect(page.getByTestId("map-canvas")).toBeVisible();
   });
 
   test("filters Spots by Category in Map View", async ({
@@ -179,7 +198,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     await expect(page.getByText("Fushimi Inari")).toBeVisible();
     await expect(page.getByText("Nishiki Market")).toBeVisible();
@@ -213,7 +231,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     // Select the spot in the list first, then select Day 2 in the date strip
     await page.getByText("Osaka Castle").first().click();
@@ -230,7 +247,6 @@ test.describe("Map View and Day Plan assignment", () => {
 
     // Reload and verify persistence
     await page.reload();
-    await page.getByRole("button", { name: "Map view" }).click();
     await page.getByText("Osaka Castle").first().click();
     await page.getByRole("button", { name: /Day 2 Jun/i }).click();
 
@@ -247,7 +263,6 @@ test.describe("Map View and Day Plan assignment", () => {
 
     // Reload and verify unassignment persisted
     await page.reload();
-    await page.getByRole("button", { name: "Map view" }).click();
     await page.getByText("Osaka Castle").first().click();
     await page.getByRole("button", { name: /Day 2 Jun/i }).click();
     await expect(
@@ -284,7 +299,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     // Select Jun 2 where both accommodations overlap
     await page.getByRole("button", { name: /Day 2 Jun/i }).click();
@@ -322,7 +336,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     const panel = page.getByTestId("master-spots-panel");
     const mapCanvas = page.getByTestId("map-canvas");
@@ -368,7 +381,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     const panel = page.getByTestId("master-spots-panel");
     const mapCanvas = page.getByTestId("map-canvas");
@@ -409,7 +421,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     const panel = page.getByTestId("master-spots-panel");
     const handle = page.getByTestId("panel-resize-handle");
@@ -494,13 +505,12 @@ test.describe("Map View and Day Plan assignment", () => {
     });
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     const panel = page.getByTestId("master-spots-panel");
     await expect(panel).toBeVisible();
 
     // Default: Group by Category
-    await expect(panel.getByRole("button", { name: "Category" })).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByRole("button", { name: "Category", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(panel.getByText("Culture").first()).toBeVisible();
     await expect(panel.getByText("Food").first()).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas")).toBeVisible();
@@ -537,7 +547,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
     await expect(page.getByTestId("master-spots-panel")).toBeVisible();
 
     const mapOptions = await page.evaluate(
@@ -613,7 +622,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
     await expect(page.getByTestId("master-spots-panel")).toBeVisible();
 
     await expect
@@ -701,7 +709,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     await expect
       .poll(async () => {
@@ -843,7 +850,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     // Switch to Day 1 (Day 2 Spot is already seeded on Day 2, and unselected)
     await page.getByRole("button", { name: /Day 1 Jun/i }).click();
@@ -929,7 +935,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     // Select Day 4 (no spots on Day 4's plan)
     await page.getByRole("button", { name: /Day 4 Jun/i }).click();
@@ -987,7 +992,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
     await expect(page.getByTestId("master-spots-panel")).toBeVisible();
 
     await expect
@@ -1070,7 +1074,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     // Map view initializes to "All Days" by default
     await expect(page.getByRole("button", { name: "All Days" })).toHaveAttribute(
@@ -1143,7 +1146,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     // Wait for multi-day badge to render on Shibuya Crossing
     await expect
@@ -1299,7 +1301,6 @@ test.describe("Map View and Day Plan assignment", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Map view" }).click();
 
     await expect(page.getByRole("button", { name: "All Days" })).toHaveAttribute(
       "aria-pressed",

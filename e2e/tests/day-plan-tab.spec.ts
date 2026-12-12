@@ -22,11 +22,11 @@ test.describe("Day Plan tab", () => {
 
     // Day Plan tab is visible alongside Spots, Flights, and Stays
     await expect(page.getByRole("button", { name: "Spots" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Day Plan" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Plans" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Flights" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Stays" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
 
     // Date chips for the Trip Window are visible
     await expect(page.getByRole("button", { name: "Jun 1" })).toBeVisible();
@@ -70,7 +70,7 @@ test.describe("Day Plan tab", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
 
     // Open + Add Spot picker from empty state
     await page.getByRole("button", { name: "Add Spot" }).click();
@@ -81,12 +81,13 @@ test.describe("Day Plan tab", () => {
     await expect(page.getByText("Tsukiji Market")).toBeVisible();
     await expect(page.getByText("Senso-ji Temple")).not.toBeVisible();
 
+    const panel = page.getByTestId("master-spots-panel");
     // Add Tsukiji Market
-    await page.getByRole("button", { name: /Tsukiji Market/i }).click();
+    await panel.getByRole("button", { name: /Tsukiji Market/i }).click();
 
     // Switch filter to All and add Senso-ji Temple
-    await page.getByRole("button", { name: "All", exact: true }).click();
-    await page.getByRole("button", { name: /Senso-ji Temple/i }).click();
+    await panel.getByRole("button", { name: "All", exact: true }).click();
+    await panel.getByRole("button", { name: /Senso-ji Temple/i }).click();
 
     // Close picker
     await page.getByRole("button", { name: "Close spot picker" }).click();
@@ -99,15 +100,18 @@ test.describe("Day Plan tab", () => {
     // Reorder: move Senso-ji Temple up so it becomes #1
     await page.getByRole("button", { name: "Move Senso-ji Temple up" }).click();
 
-    const sensojiBoxAfterMove = await page.getByText("Senso-ji Temple").boundingBox();
-    const tsukijiBoxAfterMove = await page.getByText("Tsukiji Market").boundingBox();
-    expect(sensojiBoxAfterMove).not.toBeNull();
-    expect(tsukijiBoxAfterMove).not.toBeNull();
-    expect(sensojiBoxAfterMove!.y).toBeLessThan(tsukijiBoxAfterMove!.y);
+    await expect
+      .poll(async () => {
+        const sensojiBox = await page.getByText("Senso-ji Temple").boundingBox();
+        const tsukijiBox = await page.getByText("Tsukiji Market").boundingBox();
+        if (!sensojiBox || !tsukijiBox) return 1;
+        return sensojiBox.y - tsukijiBox.y;
+      })
+      .toBeLessThan(0);
 
     // Verify persistence across reload
     await page.reload();
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
     await expect(page.getByText("Jun 1 (2 spots)")).toBeVisible();
 
     const sensojiBoxAfterReload = await page.getByText("Senso-ji Temple").boundingBox();
@@ -128,7 +132,7 @@ test.describe("Day Plan tab", () => {
 
     // Verify removal persists across reload
     await page.reload();
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
     await expect(page.getByText("Jun 1 (1 spot)")).toBeVisible();
     await expect(page.getByText("Tsukiji Market")).not.toBeVisible();
 
@@ -158,7 +162,7 @@ test.describe("Day Plan tab", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
 
     await page.getByRole("button", { name: "Add Spot" }).click();
     await page.getByRole("button", { name: /Tsukiji Market/i }).click();
@@ -179,7 +183,7 @@ test.describe("Day Plan tab", () => {
 
     // Verify drag-and-drop order persists across reload
     await page.reload();
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
     const sensojiBoxReloaded = await page.getByText("Senso-ji Temple").boundingBox();
     const tsukijiBoxReloaded = await page.getByText("Tsukiji Market").boundingBox();
     expect(sensojiBoxReloaded).not.toBeNull();
@@ -222,15 +226,16 @@ test.describe("Day Plan tab", () => {
     const tripId = seeded.trips[0].id;
 
     await page.goto(`/trips/${tripId}`);
-    await page.getByRole("button", { name: "Day Plan" }).click();
+    await page.getByRole("button", { name: "Plans" }).click();
 
+    const panel = page.getByTestId("master-spots-panel");
     // Jun 1 has both Accommodation and Flight context pills
-    await expect(page.getByText("Cross Hotel Osaka")).toBeVisible();
-    await expect(page.getByText(/NH101/)).toBeVisible();
+    await expect(panel.getByText("Cross Hotel Osaka")).toBeVisible();
+    await expect(panel.getByText(/NH101/)).toBeVisible();
 
     // Jun 3 has neither
-    await page.getByRole("button", { name: "Jun 3" }).click();
-    await expect(page.getByText("Cross Hotel Osaka")).not.toBeVisible();
-    await expect(page.getByText(/NH101/)).not.toBeVisible();
+    await panel.getByRole("button", { name: "Jun 3" }).click();
+    await expect(panel.getByText("Cross Hotel Osaka")).not.toBeVisible();
+    await expect(panel.getByText(/NH101/)).not.toBeVisible();
   });
 });

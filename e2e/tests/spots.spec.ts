@@ -40,7 +40,7 @@ test.describe("Spots and Categories", () => {
     await expect(page.locator("img[alt='Senso-ji Temple']")).toBeVisible();
 
     // Select a starter category and add a note
-    await page.getByRole("button", { name: "Landmarks" }).first().click();
+    await page.getByTestId("spot-preview-modal").getByRole("button", { name: "Landmarks" }).click();
     await page.getByPlaceholder(/optional note|add a note/i).fill("Visit early morning");
 
     // Save Spot
@@ -197,9 +197,9 @@ test.describe("Spots and Categories", () => {
     await noteInput.fill("Best view at sunset");
     await noteInput.press("Enter");
 
-    await expect(page.getByText(/Best view at sunset/)).toBeVisible();
+    await expect(page.getByTestId("master-spots-panel").getByText(/Best view at sunset/)).toBeVisible();
     await page.reload();
-    await expect(page.getByText(/Best view at sunset/)).toBeVisible();
+    await expect(page.getByTestId("master-spots-panel").getByText(/Best view at sunset/)).toBeVisible();
 
     // Assign multiple categories to the Spot
     await page.getByRole("button", { name: /add category|\+/i }).first().click();
@@ -218,9 +218,10 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Landmarks").first()).toBeVisible();
 
     // Delete the Spot
-    await page.getByRole("button", { name: /delete/i }).first().click();
-    await page.getByRole("button", { name: /^Delete$/i }).last().click();
-    await expect(page.getByText("Tokyo Tower", { exact: true })).not.toBeVisible();
+    const panel = page.getByTestId("master-spots-panel");
+    await panel.getByRole("button", { name: /delete/i }).first().click();
+    await panel.getByRole("button", { name: /^Delete$/i }).last().click();
+    await expect(panel.getByText("Tokyo Tower", { exact: true })).not.toBeVisible();
   });
 
   test("starter Categories are present and Member can create, recolor, and delete a custom Category", async ({

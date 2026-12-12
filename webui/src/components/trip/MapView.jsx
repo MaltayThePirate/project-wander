@@ -2,12 +2,17 @@
 
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Home, X, Plus, Check, MoreHorizontal, Trash2 } from "lucide-react";
+import { Home, X, Plus, Check, MoreHorizontal, Trash2, MapPin, CalendarDays, Plane } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/lib/api";
 import Dropdown from "@/components/ui/Dropdown";
 import SpotPhoto from "@/components/trip/SpotPhoto";
 import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
 import SpotPreviewModal, { buildSpotCreatePayload } from "@/components/trip/SpotPreviewModal";
+import AddCategoryForm from "@/components/trip/AddCategoryForm";
+import AccommodationSummary from "@/components/trip/AccommodationSummary";
+import DayPlanTab from "@/components/trip/DayPlanTab";
+import FlightSummary from "@/components/trip/FlightSummary";
+import SpotCard from "@/components/trip/SpotCard";
 import {
   DEFAULT_PANEL_WIDTH,
   clampPanelWidth,
@@ -115,11 +120,30 @@ export function StampBadge({ label, categoryColors }) {
   );
 }
 
-export default function MapView({ trip, spots = [], onOpenDayPlan }) {
+export default function MapView({
+  trip,
+  spots = [],
+  onOpenDayPlan,
+  onSelectPlace,
+  onOpenAccommodationModal,
+}) {
   const tripId = trip?.id;
   const members = trip?.members || [];
   const memberId = members[0]?.id || 1;
   const queryClient = useQueryClient();
+
+  const [activeTab, setActiveTab] = useState("spots"); // "spots" | "stays" | "plans" | "flights"
+  const [showManageCategories, setShowManageCategories] = useState(false);
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: (categoryId) => apiDelete(`/trips/${tripId}/categories/${categoryId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "categories"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", String(tripId), "categories"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", tripId, "spots"] });
+      queryClient.invalidateQueries({ queryKey: ["trip", String(tripId), "spots"] });
+    },
+  });
 
   const mapRef = useRef(null);
   const [map, setMap] = useState(null);
@@ -807,54 +831,120 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
             flexDirection: "column",
           }}
         >
+          {/* 4-Tab Sidebar Navigation + Collapse */}
           <div
             style={{
-              padding: "12px 16px",
+              padding: "8px 10px",
               borderBottom: "1px solid var(--color-border)",
               display: "flex",
               alignItems: "center",
-              justifyContent: "space-between",
+              gap: "6px",
               flexShrink: 0,
+              background: "#FFFFFF",
             }}
           >
-            <span
+            <nav
+              data-testid="workspace-sidebar-tabs"
               style={{
-                fontFamily: "var(--font-fraunces), Georgia, serif",
-                fontSize: "15px",
-                fontWeight: 600,
-                color: "var(--color-ink)",
+                flex: 1,
+                display: "grid",
+                gridTemplateColumns: "repeat(4, 1fr)",
+                gap: "4px",
               }}
             >
-              Spots
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span
-                style={{
-                  fontFamily: "var(--font-ibm-plex-mono), monospace",
-                  fontSize: "11px",
-                  color: "var(--color-muted)",
-                }}
-              >
-                {visibleSpots.length}
-              </span>
-              <button
-                type="button"
-                aria-label="Collapse panel"
-                onClick={() => setIsPanelCollapsed(true)}
-                style={{
-                  background: "transparent",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "6px",
-                  padding: "2px 6px",
-                  fontSize: "12px",
-                  lineHeight: 1.2,
-                  color: "var(--color-ink)",
-                  cursor: "pointer",
-                }}
-              >
-                «
-              </button>
+              {[
+                { key: "spots", label: "Spots", icon: MapPin },
+                { key: "stays", label: "Stays", icon: Home },
+                { key: "plans", label: "Plans", icon: CalendarDays },
+                { key: "flights", label: "Flights", icon: Plane },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    data-testid={`workspace-tab-${tab.key}`}
+                    onClick={() => setActiveTab(tab.key)}
+                    style={{
+                      border: "none",
+                      borderRadius: "8px",
+                      padding: "7px 4px",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "4px",
+                      background: isActive ? "var(--color-ink)" : "transparent",
+                      color: isActive ? "var(--color-parchment)" : "var(--color-muted)",
+                    }}
+                  >
+                    <Icon size={13} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              aria-label="Collapse panel"
+              onClick={() => setIsPanelCollapsed(true)}
+              style={{
+                background: "transparent",
+                border: "1px solid var(--color-border)",
+                borderRadius: "6px",
+                padding: "4px 6px",
+                fontSize: "12px",
+                lineHeight: 1.2,
+                color: "var(--color-ink)",
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              «
+            </button>
+          </div>
+
+          {activeTab === "stays" && (
+            <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
+              <AccommodationSummary
+                trip={trip}
+                onEdit={() => onOpenAccommodationModal && onOpenAccommodationModal()}
+              />
             </div>
+          )}
+
+          {activeTab === "plans" && (
+            <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
+              <DayPlanTab trip={trip} spots={spots} memberId={memberId} />
+            </div>
+          )}
+
+          {activeTab === "flights" && (
+            <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
+              <FlightSummary trip={trip} />
+            </div>
+          )}
+
+          {activeTab === "spots" && (
+          <>
+          {/* Quick-add Spot via Google Places search */}
+          <div
+            style={{
+              padding: "10px 12px",
+              borderBottom: "1px solid var(--color-border)",
+              flexShrink: 0,
+              background: "#FFFFFF",
+            }}
+          >
+            <PlaceSearchInput
+              onSelectPlace={(place) => onSelectPlace && onSelectPlace(place)}
+              placeholder="Search for a place or address..."
+              biasLat={viewportBias.lat}
+              biasLng={viewportBias.lng}
+            />
           </div>
 
           {/* Day Selector Pill Strip */}
@@ -990,6 +1080,81 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                   Clear
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setShowManageCategories((v) => !v)}
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "999px",
+                  padding: "2px 9px",
+                  fontSize: "11.5px",
+                  fontWeight: 500,
+                  background: showManageCategories ? "var(--color-ink)" : "transparent",
+                  color: showManageCategories ? "var(--color-parchment)" : "var(--color-muted)",
+                  cursor: "pointer",
+                }}
+              >
+                Manage categories
+              </button>
+            </div>
+          )}
+
+          {showManageCategories && (
+            <div
+              style={{
+                borderBottom: "1px solid var(--color-border)",
+                background: "#FFFFFF",
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "10px",
+                flexShrink: 0,
+              }}
+            >
+              <AddCategoryForm tripId={tripId} />
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                {(categoriesQuery.data || []).map((cat) => (
+                  <div
+                    key={cat.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "6px 10px",
+                      borderRadius: "6px",
+                      background: "var(--color-parchment)",
+                      fontSize: "13px",
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                      <span
+                        style={{
+                          width: "10px",
+                          height: "10px",
+                          borderRadius: "50%",
+                          background: cat.color || "#2B6E6E",
+                        }}
+                      />
+                      {cat.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => deleteCategoryMutation.mutate(cat.id)}
+                      disabled={deleteCategoryMutation.isPending}
+                      style={{
+                        border: "none",
+                        background: "none",
+                        color: "var(--color-rust)",
+                        fontSize: "12px",
+                        cursor: "pointer",
+                        padding: "2px 6px",
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1071,66 +1236,27 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
                   const isSelected = spot.id === selectedSpotId;
                   const isHovered = spot.id === hoveredSpotId;
                   return (
-                    <button
+                    <div
                       key={`${keyPrefix}-${spot.id}`}
-                      type="button"
                       onClick={() => setSelectedSpotId(spot.id)}
                       onMouseEnter={() => setHoveredSpotId(spot.id)}
                       onMouseLeave={() => setHoveredSpotId(null)}
                       style={{
-                        textAlign: "left",
-                        width: "100%",
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: isSelected
+                        borderRadius: "10px",
+                        outline: isSelected
                           ? "1.5px solid var(--color-ink)"
-                          : "1px solid var(--color-border)",
-                        background: isSelected
-                          ? "var(--color-parchment)"
                           : isHovered
-                          ? "#F9F7F3"
-                          : "#FFFFFF",
+                          ? "1px solid var(--color-muted)"
+                          : "none",
                         cursor: "pointer",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "6px",
                       }}
                     >
-                      <div
-                        style={{
-                          fontFamily: "var(--font-fraunces), Georgia, serif",
-                          fontSize: "14px",
-                          fontWeight: 600,
-                          color: "var(--color-ink)",
-                        }}
-                      >
-                        {spot.name}
-                      </div>
-                      {spot.categories && spot.categories.length > 0 && (
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
-                          {spot.categories.map((cat) => (
-                            <StampBadge
-                              key={cat.id ?? cat.name ?? cat}
-                              label={typeof cat === "string" ? cat : cat.name}
-                              categoryColors={categoryColors}
-                            />
-                          ))}
-                        </div>
-                      )}
-                      {spot.note && (
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: "var(--color-muted)",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {spot.note}
-                        </div>
-                      )}
-                    </button>
+                      <SpotCard
+                        spot={spot}
+                        categories={categoriesQuery.data || []}
+                        currentUserId={trip.current_user_id}
+                      />
+                    </div>
                   );
                 };
 
@@ -1196,6 +1322,8 @@ export default function MapView({ trip, spots = [], onOpenDayPlan }) {
               })()
             )}
           </div>
+          </>
+          )}
         </aside>
         )}
 
