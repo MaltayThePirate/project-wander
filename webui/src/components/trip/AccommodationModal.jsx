@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Home, AlertTriangle, X } from "lucide-react";
 import { apiPost, apiPatch } from "@/lib/api";
+import PlaceSearchInput from "@/components/trip/PlaceSearchInput";
 
 export default function AccommodationModal({
   trip,
@@ -18,6 +19,8 @@ export default function AccommodationModal({
 
   const [name, setName] = useState(accommodation?.name || "");
   const [address, setAddress] = useState(accommodation?.address || "");
+  const [latitude, setLatitude] = useState(accommodation?.latitude ?? null);
+  const [longitude, setLongitude] = useState(accommodation?.longitude ?? null);
   const [startDate, setStartDate] = useState(
     (accommodation?.start_date || initialStartDate || trip.start_date || "").slice(0, 10)
   );
@@ -48,6 +51,7 @@ export default function AccommodationModal({
           start_date: startDate,
           end_date: endDate,
           active,
+          ...(latitude != null && longitude != null ? { latitude, longitude } : {}),
         },
       };
       if (isEditing) {
@@ -138,6 +142,22 @@ export default function AccommodationModal({
               {error}
             </div>
           )}
+
+          <div>
+            <label style={{ display: "block", fontSize: "12.5px", fontWeight: 500, color: "var(--color-ink-muted)", marginBottom: "4px" }}>
+              Search Google Maps
+            </label>
+            <PlaceSearchInput
+              tripId={trip.id}
+              placeholder="Search for a hotel or address…"
+              onSelectPlace={(place) => {
+                if (place?.name) setName(place.name);
+                if (place?.address) setAddress(place.address);
+                if (place?.latitude != null) setLatitude(place.latitude);
+                if (place?.longitude != null) setLongitude(place.longitude);
+              }}
+            />
+          </div>
 
           <div>
             <label style={{ display: "block", fontSize: "12.5px", fontWeight: 500, color: "var(--color-ink-muted)", marginBottom: "4px" }}>
