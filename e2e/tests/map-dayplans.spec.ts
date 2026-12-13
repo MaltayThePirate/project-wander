@@ -532,7 +532,7 @@ test.describe("Map View and Day Plan assignment", () => {
     expect(minBox.width).toBeLessThanOrEqual(250);
   });
 
-  test("toggles Master Spots between Group by Category and Group by Day with Unassigned and Ideas", async ({
+  test("groups Spots tab by Category with Ideas and omits the removed Category/Day toggle", async ({
     page,
     authedMember,
   }) => {
@@ -573,20 +573,10 @@ test.describe("Map View and Day Plan assignment", () => {
     const panel = page.getByTestId("master-spots-panel");
     await expect(panel).toBeVisible();
 
-    // Default: Group by Category
-    await expect(panel.getByRole("button", { name: "Category", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // Grouped by Category with Ideas; Category/Day toggle is removed
+    await expect(panel.getByRole("group", { name: "Group by" })).not.toBeVisible();
     await expect(panel.getByText("Culture").first()).toBeVisible();
     await expect(panel.getByText("Food").first()).toBeVisible();
-    await expect(panel.getByTestId("spot-group-ideas")).toBeVisible();
-    await expect(panel.getByTestId("spot-group-ideas").getByText("Maybe Kyoto?")).toBeVisible();
-
-    // Switch to Group by Day
-    await panel.getByRole("button", { name: "Day", exact: true }).click();
-    await expect(panel.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(panel.getByTestId("spot-group-day-2026-06-01")).toBeVisible();
-    await expect(panel.getByTestId("spot-group-day-2026-06-01").getByText("Senso-ji Temple")).toBeVisible();
-    await expect(panel.getByTestId("spot-group-day-unassigned")).toBeVisible();
-    await expect(panel.getByTestId("spot-group-day-unassigned").getByText("Unscheduled Ramen")).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas")).toBeVisible();
     await expect(panel.getByTestId("spot-group-ideas").getByText("Maybe Kyoto?")).toBeVisible();
   });

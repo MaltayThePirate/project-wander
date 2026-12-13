@@ -19,7 +19,7 @@ import {
   clampPanelWidth,
   computeResizedWidth,
 } from "@/lib/panelResize";
-import { groupSpotsByCategory, groupSpotsByDay } from "@/lib/spotGrouping";
+import { groupSpotsByCategory } from "@/lib/spotGrouping";
 import { getSpotDayAssignment } from "@/lib/spotDayAssignment";
 import {
   buildSpotMemberDays,
@@ -155,7 +155,6 @@ export default function MapView({
   });
 
   const [activeCategories, setActiveCategories] = useState([]);
-  const [groupBy, setGroupBy] = useState("category");
   const [hoveredSpotId, setHoveredSpotId] = useState(null);
   const [hoveredPinPos, setHoveredPinPos] = useState(null);
   const [selectedSpotId, setSelectedSpotId] = useState(null);
@@ -1225,61 +1224,6 @@ export default function MapView({
           )}
 
           <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
-            {selectedDateIdx === null && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "flex-start",
-                  marginBottom: "8px",
-                }}
-              >
-                <div
-                  role="group"
-                  aria-label="Group by"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "6px",
-                    overflow: "hidden",
-                    fontSize: "11px",
-                    fontFamily: "var(--font-ibm-plex-mono), monospace",
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setGroupBy("category")}
-                    aria-pressed={groupBy === "category"}
-                    style={{
-                      padding: "3px 8px",
-                      border: "none",
-                      cursor: "pointer",
-                      background: groupBy === "category" ? "var(--color-ink)" : "transparent",
-                      color: groupBy === "category" ? "#FFFFFF" : "var(--color-muted)",
-                      fontWeight: groupBy === "category" ? 600 : 400,
-                    }}
-                  >
-                    Category
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGroupBy("day")}
-                    aria-pressed={groupBy === "day"}
-                    style={{
-                      padding: "3px 8px",
-                      border: "none",
-                      borderLeft: "1px solid var(--color-border)",
-                      cursor: "pointer",
-                      background: groupBy === "day" ? "var(--color-ink)" : "transparent",
-                      color: groupBy === "day" ? "#FFFFFF" : "var(--color-muted)",
-                      fontWeight: groupBy === "day" ? 600 : 400,
-                    }}
-                  >
-                    Day
-                  </button>
-                </div>
-              </div>
-            )}
             {visibleSpots.length === 0 ? (
               <div
                 style={{
@@ -1293,10 +1237,7 @@ export default function MapView({
               </div>
             ) : (
               (() => {
-                const { groups, ideas } =
-                  groupBy === "day"
-                    ? groupSpotsByDay(visibleSpots, dayPlansData, rawDates)
-                    : groupSpotsByCategory(visibleSpots, tripCategories);
+                const { groups, ideas } = groupSpotsByCategory(visibleSpots, tripCategories);
 
                 const renderSpotCard = (spot, keyPrefix) => {
                   const isSelected = spot.id === selectedSpotId;
