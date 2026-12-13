@@ -117,6 +117,7 @@ export default function SpotPreviewModal({
 
   return (
     <div
+      data-testid="spot-preview-modal"
       style={{
         position: "fixed",
         inset: 0,

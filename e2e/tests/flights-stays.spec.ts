@@ -18,7 +18,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
 
     // Add a flight
     await page.getByRole("button", { name: /\+ Add flight/i }).click();
@@ -32,36 +32,36 @@ test.describe("Flights and Stays", () => {
 
     await page.getByRole("button", { name: /^Save$/i }).click();
 
-    await expect(page.getByText("NH 177")).toBeVisible();
-    await expect(page.getByText(/SEA.*HND|SEA/)).toBeVisible();
+    const arrivalTimeline = page.getByTestId("order-of-arrival-timeline");
+    await expect(arrivalTimeline.getByText(/NH 177/)).toBeVisible();
+    await expect(arrivalTimeline.getByText(/SEA.*HND/)).toBeVisible();
 
     // Reload and verify persistence
     await page.reload();
-    await page.getByRole("button", { name: /^Flights/i }).click();
-    await expect(page.getByText("NH 177")).toBeVisible();
+    await page.getByTestId("workspace-tab-flights").click();
+    await expect(arrivalTimeline.getByText(/NH 177/)).toBeVisible();
 
     // Edit the flight
-    await page.getByRole("button", { name: /^Edit$/i }).click();
+    await arrivalTimeline.getByRole("button", { name: /^Edit$/i }).click();
     await page.getByPlaceholder("UA 837").fill("JL 67");
     await page.getByRole("button", { name: /^Save$/i }).click();
 
-    await expect(page.getByText("JL 67")).toBeVisible();
-    await expect(page.getByText("NH 177")).not.toBeVisible();
+    await expect(arrivalTimeline.getByText(/JL 67/)).toBeVisible();
+    await expect(arrivalTimeline.getByText(/NH 177/)).not.toBeVisible();
 
     await page.reload();
-    await page.getByRole("button", { name: /^Flights/i }).click();
-    await expect(page.getByText("JL 67")).toBeVisible();
+    await page.getByTestId("workspace-tab-flights").click();
+    await expect(arrivalTimeline.getByText(/JL 67/)).toBeVisible();
 
-    // Delete the flight (hover card to reveal delete button, accept window.confirm)
-    await page.getByText("JL 67").hover();
+    // Delete the flight (accept window.confirm)
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Delete flight" }).click();
+    await arrivalTimeline.getByRole("button", { name: "Delete flight" }).click();
 
-    await expect(page.getByText("JL 67")).not.toBeVisible();
+    await expect(page.getByText(/JL 67/)).toHaveCount(0);
 
     await page.reload();
-    await page.getByRole("button", { name: /^Flights/i }).click();
-    await expect(page.getByText("JL 67")).not.toBeVisible();
+    await page.getByTestId("workspace-tab-flights").click();
+    await expect(page.getByText(/JL 67/)).toHaveCount(0);
   });
 
   test("adding a Flight with dates outside the Trip Window displays a non-blocking warning while still allowing the Flight to be saved", async ({
@@ -81,7 +81,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
 
     await page.getByRole("button", { name: /\+ Add flight/i }).click();
     await page.getByPlaceholder("UA 837").fill("UA 837");
@@ -97,10 +97,12 @@ test.describe("Flights and Stays", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: /^Save$/i }).click();
-    await expect(page.getByText("UA 837")).toBeVisible();
+    await expect(
+      page.getByTestId("order-of-arrival-timeline").getByText(/UA 837/)
+    ).toBeVisible();
   });
 
-  test("Member's own Flights are displayed separately from other Members' Flights on the Trip", async ({
+  test("Flights tab renders chronological Order of Arrival and Order of Departure timelines across all Members", async ({
     page,
     authedMember,
   }) => {
@@ -116,34 +118,54 @@ test.describe("Flights and Stays", () => {
       ],
       flights: [
         {
+          // Departs earlier (May 1 08:00), arrives later (May 2 18:00)
           trip_name: "Osaka Food Tour",
           user_email: authedMember.email,
           flight_number: "DL 123",
           departure_airport: "LAX",
           arrival_airport: "KIX",
-          departure_time: "2026-05-01T10:00:00Z",
-          arrival_time: "2026-05-02T14:00:00Z",
+          departure_time: "2026-05-01T08:00:00Z",
+          arrival_time: "2026-05-02T18:00:00Z",
         },
         {
+          // Departs later (May 1 12:00), arrives earlier (May 2 10:00)
           trip_name: "Osaka Food Tour",
           user_email: "alice@example.com",
           flight_number: "AA 456",
           departure_airport: "JFK",
           arrival_airport: "KIX",
-          departure_time: "2026-05-01T11:00:00Z",
-          arrival_time: "2026-05-02T15:00:00Z",
+          departure_time: "2026-05-01T12:00:00Z",
+          arrival_time: "2026-05-02T10:00:00Z",
         },
       ],
     });
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Flights/i }).click();
+    await page.getByTestId("workspace-tab-flights").click();
 
-    await expect(page.getByText("DL 123")).toBeVisible();
-    await expect(page.getByText("Other Members")).toBeVisible();
-    await expect(page.getByText("Alice Companion")).toBeVisible();
-    await expect(page.getByText("AA 456")).toBeVisible();
+    // Order of Arrival: Alice (10:00) before authedMember (18:00)
+    const arrivalTimeline = page.getByTestId("order-of-arrival-timeline");
+    await expect(arrivalTimeline.getByText("Order of Arrival")).toBeVisible();
+    const arrivalItems = arrivalTimeline.getByTestId("arrival-timeline-item");
+    await expect(arrivalItems).toHaveCount(2);
+    await expect(arrivalItems.nth(0)).toContainText("1. Alice Companion");
+    await expect(arrivalItems.nth(0)).toContainText("AA 456");
+    await expect(arrivalItems.nth(0).getByRole("button", { name: /^Edit$/i })).toHaveCount(0);
+
+    await expect(arrivalItems.nth(1)).toContainText("2.");
+    await expect(arrivalItems.nth(1)).toContainText("DL 123");
+    await expect(arrivalItems.nth(1).getByRole("button", { name: /^Edit$/i })).toBeVisible();
+
+    // Order of Departure: authedMember (08:00) before Alice (12:00)
+    const departureTimeline = page.getByTestId("order-of-departure-timeline");
+    await expect(departureTimeline.getByText("Order of Departure")).toBeVisible();
+    const departureItems = departureTimeline.getByTestId("departure-timeline-item");
+    await expect(departureItems).toHaveCount(2);
+    await expect(departureItems.nth(0)).toContainText("1.");
+    await expect(departureItems.nth(0)).toContainText("DL 123");
+    await expect(departureItems.nth(1)).toContainText("2. Alice Companion");
+    await expect(departureItems.nth(1)).toContainText("AA 456");
   });
 
   test("seeded Accommodations appear on the Stays tab and a Member can delete an Accommodation, persisting across reloads", async ({
@@ -172,7 +194,7 @@ test.describe("Flights and Stays", () => {
     const trip = seeded.trips[0];
 
     await page.goto(`/trips/${trip.id}`);
-    await page.getByRole("button", { name: /^Stays/i }).click();
+    await page.getByTestId("workspace-tab-stays").click();
 
     await expect(page.getByText("Park Hyatt Niseko").first()).toBeVisible();
 
@@ -182,7 +204,82 @@ test.describe("Flights and Stays", () => {
     await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
 
     await page.reload();
-    await page.getByRole("button", { name: /^Stays/i }).click();
+    await page.getByTestId("workspace-tab-stays").click();
     await expect(page.getByText("Park Hyatt Niseko").first()).not.toBeVisible();
+  });
+
+  test("Stays tab renders night-by-night coverage timeline, supports + Fill on missing nights, edit, and click-to-focus", async ({
+    page,
+    authedMember,
+  }) => {
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Kyoto Nights",
+          start_date: "2026-05-12",
+          end_date: "2026-05-15",
+          member_emails: [authedMember.email],
+        },
+      ],
+      accommodations: [
+        {
+          trip_name: "Kyoto Nights",
+          name: "Hotel The Mitsui",
+          address: "Nakagyo Ward, Kyoto",
+          start_date: "2026-05-12",
+          end_date: "2026-05-14",
+        },
+      ],
+    });
+    const trip = seeded.trips[0];
+
+    await page.goto(`/trips/${trip.id}`);
+    await page.getByTestId("workspace-tab-stays").click();
+
+    const timeline = page.getByTestId("stays-timeline");
+    await expect(timeline).toBeVisible();
+
+    // 3 nights: Tue 5/12, Wed 5/13, Thu 5/14
+    const rows = timeline.getByTestId("stay-night-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).getByTestId("stay-night-label")).toHaveText("Tue 5/12");
+    await expect(rows.nth(1).getByTestId("stay-night-label")).toHaveText("Wed 5/13");
+    await expect(rows.nth(2).getByTestId("stay-night-label")).toHaveText("Thu 5/14");
+
+    // First two nights covered by Hotel The Mitsui; third night missing
+    await expect(rows.nth(0).getByTestId("stay-covered-card")).toContainText("Hotel The Mitsui");
+    await expect(rows.nth(1).getByTestId("stay-covered-card")).toContainText("Hotel The Mitsui");
+    const missingSlot = rows.nth(2).getByTestId("stay-missing-slot");
+    await expect(missingSlot).toBeVisible();
+    await expect(missingSlot).toContainText("No stay booked");
+    await expect(missingSlot).toContainText("+ Fill");
+
+    // Click + Fill on Thu 5/14 -> modal opens pre-populated with 2026-05-14 to 2026-05-15
+    await missingSlot.click();
+    const modal = page.getByTestId("accommodation-modal");
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId("accommodation-start-date-input")).toHaveValue("2026-05-14");
+    await expect(modal.getByTestId("accommodation-end-date-input")).toHaveValue("2026-05-15");
+
+    await modal.getByTestId("accommodation-name-input").fill("Sowaka Ryokan");
+    await modal.getByTestId("accommodation-submit-button").click();
+    await expect(modal).not.toBeVisible();
+
+    // Third night is now covered by Sowaka Ryokan
+    const thirdNightCard = rows.nth(2).getByTestId("stay-covered-card");
+    await expect(thirdNightCard).toContainText("Sowaka Ryokan");
+
+    // Click to focus Sowaka Ryokan
+    await thirdNightCard.click();
+    await expect(thirdNightCard).toHaveAttribute("data-focused", "true");
+
+    // Edit Sowaka Ryokan -> updates timeline
+    await thirdNightCard.getByTestId("stay-edit-button").click();
+    await expect(modal).toBeVisible();
+    await modal.getByTestId("accommodation-name-input").fill("Sowaka Kyoto");
+    await modal.getByTestId("accommodation-submit-button").click();
+    await expect(modal).not.toBeVisible();
+
+    await expect(rows.nth(2).getByTestId("stay-covered-card")).toContainText("Sowaka Kyoto");
   });
 });

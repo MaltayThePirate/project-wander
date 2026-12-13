@@ -110,11 +110,11 @@ test.describe("Trip management", () => {
 
     await expect(page.getByRole("heading", { name: "Edit Trip Details" })).toBeHidden();
     await expect(page.getByText(/Oslo Summer/)).toBeVisible();
-    await expect(page.getByText(/Jun 10.*Jun 15/)).toBeVisible();
+    await expect(page.getByTitle("Click to edit trip name or dates")).toContainText(/Jun 10.*Jun 15/);
 
     await page.reload();
     await expect(page.getByText(/Oslo Summer/)).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText(/Jun 10.*Jun 15/)).toBeVisible();
+    await expect(page.getByTitle("Click to edit trip name or dates")).toContainText(/Jun 10.*Jun 15/);
   });
 
   // Invite modal and /invites/trips/[token] page are not yet implemented in webui/

@@ -4,11 +4,17 @@ import { useState, useRef, useEffect } from "react";
 import { MapPin, ExternalLink, Plus, Check } from "lucide-react";
 import DeleteButton from "@/components/ui/DeleteButton";
 import SpotPhoto from "@/components/trip/SpotPhoto";
+import MemberIconStack from "@/components/trip/MemberIconStack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
 
-export default function SpotCard({ spot, categories: tripCategories = [], currentUserId = 1 }) {
+export default function SpotCard({
+  spot,
+  categories: tripCategories = [],
+  currentUserId = 1,
+  memberDays = [],
+}) {
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -135,15 +141,25 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
     >
       <SpotPhoto spot={spot} width="100%" height="140px" />
 
-      {/* Header: Spot name + inline/wrapping category tags + '+' picker */}
+      {/* Header: Spot name + inline/wrapping category tags + '+' picker + MemberIconStack */}
       <div
         style={{
           display: "flex",
           flexWrap: "wrap",
           alignItems: "center",
+          justifyContent: "space-between",
           gap: "4px 8px",
         }}
       >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "4px 8px",
+            minWidth: 0,
+          }}
+        >
         <span
           style={{
             fontWeight: 600,
@@ -165,11 +181,14 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
             position: "relative",
           }}
         >
-          {spotCategories.map((cat) => {
-            const color = cat.color || "var(--color-teal)";
+          {spotCategories.map((cat, idx) => {
+            const catName = typeof cat === "string" ? cat : cat.name;
+            const catKey =
+              typeof cat === "string" ? `${cat}-${idx}` : (cat.id ?? `${catName}-${idx}`);
+            const color = (typeof cat === "object" && cat?.color) || "var(--color-teal)";
             return (
               <span
-                key={cat.id}
+                key={catKey}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -186,7 +205,7 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
                 }}
               >
                 <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: color }} />
-                {cat.name}
+                {catName}
               </span>
             );
           })}
@@ -234,11 +253,11 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
                   No categories yet
                 </div>
               )}
-              {tripCategories.map((cat) => {
+              {tripCategories.map((cat, idx) => {
                 const checked = spotCategoryIds.has(cat.id);
                 return (
                   <button
-                    key={cat.id}
+                    key={cat.id ?? `${cat.name}-${idx}`}
                     type="button"
                     onClick={() => toggleCategoryMutation.mutate(cat.id)}
                     style={{
@@ -362,6 +381,13 @@ export default function SpotCard({ spot, categories: tripCategories = [], curren
             </div>
           )}
         </div>
+        </div>
+        <MemberIconStack
+          memberDays={memberDays}
+          size={20}
+          tooltipAlign="right"
+          testId={`spot-member-stack-${spot.id}`}
+        />
       </div>
 
       {/* Address */}

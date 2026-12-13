@@ -40,7 +40,7 @@ test.describe("Spots and Categories", () => {
     await expect(page.locator("img[alt='Senso-ji Temple']")).toBeVisible();
 
     // Select a starter category and add a note
-    await page.getByRole("button", { name: "Landmarks" }).first().click();
+    await page.getByTestId("spot-preview-modal").getByRole("button", { name: "Landmarks" }).click();
     await page.getByPlaceholder(/optional note|add a note/i).fill("Visit early morning");
 
     // Save Spot
@@ -197,9 +197,9 @@ test.describe("Spots and Categories", () => {
     await noteInput.fill("Best view at sunset");
     await noteInput.press("Enter");
 
-    await expect(page.getByText(/Best view at sunset/)).toBeVisible();
+    await expect(page.getByTestId("master-spots-panel").getByText(/Best view at sunset/)).toBeVisible();
     await page.reload();
-    await expect(page.getByText(/Best view at sunset/)).toBeVisible();
+    await expect(page.getByTestId("master-spots-panel").getByText(/Best view at sunset/)).toBeVisible();
 
     // Assign multiple categories to the Spot
     await page.getByRole("button", { name: /add category|\+/i }).first().click();
@@ -218,9 +218,10 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Landmarks").first()).toBeVisible();
 
     // Delete the Spot
-    await page.getByRole("button", { name: /delete/i }).first().click();
-    await page.getByRole("button", { name: /^Delete$/i }).last().click();
-    await expect(page.getByText("Tokyo Tower", { exact: true })).not.toBeVisible();
+    const panel = page.getByTestId("master-spots-panel");
+    await panel.getByRole("button", { name: /delete/i }).first().click();
+    await panel.getByRole("button", { name: /^Delete$/i }).last().click();
+    await expect(panel.getByText("Tokyo Tower", { exact: true })).not.toBeVisible();
   });
 
   test("starter Categories are present and Member can create, recolor, and delete a custom Category", async ({
@@ -235,24 +236,77 @@ test.describe("Spots and Categories", () => {
     await expect(page.getByText("Places to Eat")).toBeVisible();
     await expect(page.getByText("Landmarks")).toBeVisible();
 
-    // Open Category management modal/form
-    await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
+    // Open Manage Categories pop-up overlay modal
+    await page.getByTestId("manage-categories-button").click();
+    const modal = page.getByTestId("manage-categories-modal");
+    await expect(modal).toBeVisible();
 
     // Create custom category with a custom color
-    const nameInput = page.getByPlaceholder(/category name/i);
+    const nameInput = modal.getByPlaceholder(/category name/i);
     await nameInput.fill("Karaoke");
-    await page.getByTitle("Choose category color").fill("#ff5733");
-    await page.getByRole("button", { name: /add|create/i }).last().click();
-    await expect(page.getByText("Karaoke").first()).toBeVisible();
+    await modal.getByTitle("Choose category color").fill("#ff5733");
+    await modal.getByRole("button", { name: /add|create/i }).last().click();
+    await expect(modal.getByText("Karaoke", { exact: true })).toBeVisible();
 
-    // Reload and verify custom category persists
+    // Close modal, reload, and verify custom category persists
+    await modal.getByRole("button", { name: "Close" }).click();
+    await expect(modal).not.toBeVisible();
     await page.reload();
     await expect(page.getByText("Karaoke").first()).toBeVisible();
-    await page.getByRole("button", { name: /manage categories|categories/i }).first().click();
 
-    // Delete custom category
-    const karaokeRow = page.locator("div", { hasText: "Karaoke" }).last();
-    await karaokeRow.getByRole("button", { name: /delete|remove/i }).click();
-    await expect(page.getByText("Karaoke").first()).not.toBeVisible();
+    // Re-open modal and change color, verifying end-to-end persistence
+    await page.getByTestId("manage-categories-button").click();
+    await expect(modal).toBeVisible();
+    const colorInput = modal.getByLabel("Change color for Karaoke");
+    await colorInput.fill("#1d4ed8");
+    await colorInput.dispatchEvent("change");
+    await expect(colorInput).toHaveValue("#1d4ed8");
+
+    await page.reload();
+    await page.getByTestId("manage-categories-button").click();
+    await expect(modal.getByLabel("Change color for Karaoke")).toHaveValue("#1d4ed8");
+
+    // Delete custom category (with confirmation)
+    await modal.getByRole("button", { name: "Remove Karaoke" }).click();
+    await modal.getByRole("button", { name: /^Delete$/i }).click();
+    await expect(modal.getByText("Karaoke", { exact: true })).not.toBeVisible();
+  });
+
+  test("rendering SpotCard in Spots tab emits no React unique key console errors", async ({
+    page,
+    authedMember,
+  }) => {
+    const keyErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && /unique "key" prop/i.test(msg.text())) {
+        keyErrors.push(msg.text());
+      }
+    });
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Key Check Trip",
+          start_date: "2026-10-01",
+          end_date: "2026-10-05",
+          member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Senso-ji Temple",
+              category_names: ["Culture"],
+              address: "2-3-1 Asakusa, Taito City, Tokyo",
+              latitude: 35.7147651,
+              longitude: 139.7966553,
+            },
+          ],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await page.goto(`/trips/${tripId}`);
+    await expect(page.getByText("Senso-ji Temple").first()).toBeVisible();
+
+    expect(keyErrors).toEqual([]);
   });
 });
