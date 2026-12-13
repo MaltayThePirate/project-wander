@@ -2,8 +2,8 @@
 
 Consulted during code review to catch judgement-level regressions that automated linters cannot enforce.
 
-## Cross-view parity
-- When replacing or modifying an interaction pattern (e.g. Spot creation, Delete confirmation, Day strip labels, Category management), check **both** List View (`webui/src/app/trips/[tripId]/page.jsx`) and Map View (`webui/src/components/trip/MapView.jsx`) so neither view is left on a legacy pattern.
+## Map Workspace consistency
+- When adding or modifying a shared domain concept (e.g., Member colors, shorthand day+date labels, Category colors, or Spot/Stay focus), use a single shared helper across all 4 sidebar tabs (`Spots`, `Stays`, `Plans`, `Flights`) and Map pins rather than duplicating formatting or color palettes.
 - Verify the corresponding `e2e/tests/*.spec.ts` passes after any UI or API contract change.
 
 ## E2E test resilience

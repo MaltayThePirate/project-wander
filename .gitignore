@@ -19,6 +19,7 @@
 /.next/
 /out/
 webui/.next/
+webui/.next-e2e/
 webui/out/
 
 # pnpm store

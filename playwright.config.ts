@@ -38,6 +38,7 @@ export default defineConfig({
         ...process.env,
         API_URL,
         NEXT_PUBLIC_API_URL: API_URL,
+        NEXT_DIST_DIR: ".next-e2e",
       },
       url: `${WEB_URL}/login`,
       reuseExistingServer: !process.env.CI,

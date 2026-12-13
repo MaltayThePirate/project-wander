@@ -15,10 +15,10 @@ This project is building a new set of tools from scratch to deliver a more minim
   - Implementation Plans (`docs/plans/`)
   - Outstanding work issue definitions (`docs/issues/`)
 - **`tripsapi/`**: Backend API Ruby on Rails server for Trips.
-- **`webui/`**: Frontend React Next.js web application for the product.
-- **`e2e/`**: Playwright E2E test suite (`npm run test:e2e`; uses dedicated ports `3002`/`3003` via `playwright.config.ts`).
+- **`webui/`**: Frontend React Next.js web application (JS/JSX).
+- **`e2e/`**: Playwright E2E test suite (`npm run test:e2e`; uses dedicated ports `3002`/`3003` and isolated `.next-e2e` build dir via `playwright.config.ts`).
 - **`DOMAIN.md`**: Business domain model description (also duplicated in `tripsapi/DOMAIN.md`).
-- **`CODING_STANDARDS.md`**: Review-time standards for cross-view parity and E2E test resilience.
+- **`CODING_STANDARDS.md`**: Review-time standards for Map Workspace consistency and E2E test resilience.
 
 ---
 
@@ -55,24 +55,8 @@ Canonical triage roles mapped to repo labels. See `docs/agents/triage-labels.md`
 
 Single-context layout (`DOMAIN.md`/root docs). See `docs/agents/domain.md`.
 
-## MCP & Credentials Configuration
+### Local setup
 
-To enable GitHub MCP operations and secure Git credential persistence across sessions:
-1. **GitHub Personal Access Token (PAT):** Generated from GitHub Settings → Developer Settings → Personal Access Tokens (Classic or Fine-grained) with `repo` scope permissions.
-2. **MCP Integration:** Configured via project-root `.mcp.json` containing:
-   ```json
-   {
-     "mcpServers": {
-       "github": {
-         "command": "npx",
-         "args": ["-y", "@modelcontextprotocol/server-github"],
-         "env": {
-           "GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_PAT>"
-         }
-       }
-     }
-   }
-   ```
-3. **Git Credentials Persistence:** Stored locally in `.git/credentials/store` using Git's credential helper (`git config --local credential.helper 'store --file=.git/credentials/store'`).
+For GitHub MCP and Git credential setup, see `docs/setup.md`.
 
 
