@@ -83,16 +83,19 @@ export default function TripHomePage() {
           position: "relative",
         }}
       >
-        {/* Slim Trip Header */}
+        {/* Slim Trip Header (minHeight 60px aligns with fixed top-right UserMenu/SettingsMenu at top:16px, height:28px) */}
         <header
+          data-testid="trip-workspace-header"
           style={{
             flexShrink: 0,
+            minHeight: "60px",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
             gap: "12px",
-            padding: "9px 18px",
+            padding: "12px 140px 12px 18px",
             background: "var(--color-parchment)",
+            borderBottom: "1px solid var(--color-border)",
           }}
         >
           <div
