@@ -647,7 +647,8 @@ export default function MapView({
       const isMultipleDays = dayAssignment.kind === "multiple";
       const hasDayBadge = singleDayNumber !== null || isMultipleDays;
       const spotMemberDays = spotMemberDaysMap[spot.id] || [];
-      const hasMemberOverlap = spotMemberDays.length > 1;
+      const uniqueMemberCount = new Set(spotMemberDays.map((md) => String(md.memberId))).size;
+      const hasMemberOverlap = uniqueMemberCount > 1;
       const { visible: pinVisibleMembers, overflow: pinMemberOverflow } =
         getMemberIconStackData(spotMemberDays, 2);
       const pinFill = isGreyedOut ? "#94A3B8" : catColor;

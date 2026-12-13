@@ -290,24 +290,19 @@ test.describe("Spots and Categories", () => {
           start_date: "2026-10-01",
           end_date: "2026-10-05",
           member_emails: [authedMember.email],
+          spots: [
+            {
+              name: "Senso-ji Temple",
+              category_names: ["Culture"],
+              address: "2-3-1 Asakusa, Taito City, Tokyo",
+              latitude: 35.7147651,
+              longitude: 139.7966553,
+            },
+          ],
         },
       ],
     });
     const tripId = seeded.trips[0].id;
-
-    await seedData({
-      spots: [
-        {
-          trip_id: tripId,
-          name: "Senso-ji Temple",
-          source_url: VALID_MAPS_URL,
-          address: "2-3-1 Asakusa, Taito City, Tokyo",
-          latitude: 35.7147651,
-          longitude: 139.7966553,
-          owner_email: authedMember.email,
-        },
-      ],
-    });
 
     await page.goto(`/trips/${tripId}`);
     await expect(page.getByText("Senso-ji Temple").first()).toBeVisible();
