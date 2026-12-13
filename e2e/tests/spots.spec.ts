@@ -271,4 +271,47 @@ test.describe("Spots and Categories", () => {
     await modal.getByRole("button", { name: /^Delete$/i }).click();
     await expect(modal.getByText("Karaoke", { exact: true })).not.toBeVisible();
   });
+
+  test("rendering SpotCard in Spots tab emits no React unique key console errors", async ({
+    page,
+    authedMember,
+  }) => {
+    const keyErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && /unique "key" prop/i.test(msg.text())) {
+        keyErrors.push(msg.text());
+      }
+    });
+
+    const seeded = await seedData({
+      trips: [
+        {
+          name: "Key Check Trip",
+          start_date: "2026-10-01",
+          end_date: "2026-10-05",
+          member_emails: [authedMember.email],
+        },
+      ],
+    });
+    const tripId = seeded.trips[0].id;
+
+    await seedData({
+      spots: [
+        {
+          trip_id: tripId,
+          name: "Senso-ji Temple",
+          source_url: VALID_MAPS_URL,
+          address: "2-3-1 Asakusa, Taito City, Tokyo",
+          latitude: 35.7147651,
+          longitude: 139.7966553,
+          owner_email: authedMember.email,
+        },
+      ],
+    });
+
+    await page.goto(`/trips/${tripId}`);
+    await expect(page.getByText("Senso-ji Temple").first()).toBeVisible();
+
+    expect(keyErrors).toEqual([]);
+  });
 });

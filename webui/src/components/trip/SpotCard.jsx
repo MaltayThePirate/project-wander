@@ -181,11 +181,14 @@ export default function SpotCard({
             position: "relative",
           }}
         >
-          {spotCategories.map((cat) => {
-            const color = cat.color || "var(--color-teal)";
+          {spotCategories.map((cat, idx) => {
+            const catName = typeof cat === "string" ? cat : cat.name;
+            const catKey =
+              typeof cat === "string" ? `${cat}-${idx}` : (cat.id ?? `${catName}-${idx}`);
+            const color = (typeof cat === "object" && cat?.color) || "var(--color-teal)";
             return (
               <span
-                key={cat.id}
+                key={catKey}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -202,7 +205,7 @@ export default function SpotCard({
                 }}
               >
                 <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: color }} />
-                {cat.name}
+                {catName}
               </span>
             );
           })}
@@ -250,11 +253,11 @@ export default function SpotCard({
                   No categories yet
                 </div>
               )}
-              {tripCategories.map((cat) => {
+              {tripCategories.map((cat, idx) => {
                 const checked = spotCategoryIds.has(cat.id);
                 return (
                   <button
-                    key={cat.id}
+                    key={cat.id ?? `${cat.name}-${idx}`}
                     type="button"
                     onClick={() => toggleCategoryMutation.mutate(cat.id)}
                     style={{
